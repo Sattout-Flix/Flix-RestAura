@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -49,7 +49,7 @@ namespace RestAura
         // ---------- programs ----------
         class Installed { public string Name, Version, Publisher, Key, Url, Icon; }
 
-        static List<Installed> Registry_()
+        static List<Installed> ReadUninstall()
         {
             var list = new List<Installed>();
             var roots = new[] {
@@ -124,7 +124,7 @@ namespace RestAura
                     }
             }
 
-            var reg = Registry_();
+            var reg = ReadUninstall();
             var used = new HashSet<Installed>();
             foreach (var kv in ids)
             {
@@ -223,7 +223,7 @@ namespace RestAura
                     it.Selected = true;
                     yield return it;
                 }
-            foreach (var i in Registry_())
+            foreach (var i in ReadUninstall())
             {
                 var launcher = Extras.Launcher(i.Publisher ?? "", i.Key, i.Name);
                 if (launcher == null) continue;

@@ -26,7 +26,7 @@ $manifest = Join-Path $root "obj\$level.manifest"
 $refs = @("$fw\WPF\PresentationFramework.dll", "$fw\WPF\PresentationCore.dll", "$fw\WPF\WindowsBase.dll",
           "$fw\System.Xaml.dll", "$fw\System.Management.dll", "$fw\System.Web.Extensions.dll",
           "$fw\System.Windows.Forms.dll", "$fw\System.Xml.dll", "$fw\System.Core.dll", "$fw\System.Drawing.dll", "$fw\Microsoft.CSharp.dll") | ForEach-Object { "/r:$_" }
-$src = Get-ChildItem (Join-Path $root 'src\*.cs') | ForEach-Object FullName
+$src = Get-ChildItem (Join-Path $root 'src') -Recurse -Filter *.cs | ForEach-Object FullName
 
 $fonts = foreach ($w in 'REGULAR', 'MEDIUM', 'BOLD') {
     $f = "$env:WINDIR\Fonts\DUBAI-$w.TTF"
@@ -34,6 +34,6 @@ $fonts = foreach ($w in 'REGULAR', 'MEDIUM', 'BOLD') {
 }
 
 & "$fw\csc.exe" $fonts /nologo /codepage:65001 /target:winexe /optimize+ /warn:3 `
-    "/out:$out" "/win32manifest:$manifest" "/win32icon:$root\RestAura.ico" "/resource:$root\src\UI.xaml,UI.xaml" $refs $src
+    "/out:$out" "/win32manifest:$manifest" "/win32icon:$root\RestAura.ico" "/resource:$root\src\Ui\UI.xaml,UI.xaml" $refs $src
 if ($LASTEXITCODE -ne 0) { throw "build failed" }
 "built $out"
