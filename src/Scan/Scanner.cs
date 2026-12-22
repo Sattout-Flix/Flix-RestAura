@@ -5,6 +5,7 @@ using System.Linq;
 using System.Management;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Xml;
 using Microsoft.Win32;
@@ -16,29 +17,43 @@ namespace RestAura
         public static List<Item> ScanAll(Action<string> log)
         {
             var all = new List<Item>();
+            // Games go first: it finds the Steam folder, which other steps rely on.
             Step(all, log, "عم دوّر على الألعاب...", Games);
-            Step(all, log, "عم دوّر على البرامج... (ممكن ياخد دقيقة)", Programs);
-            Step(all, log, "عم دوّر على التعريفات...", Drivers);
-            Step(all, log, "عم اقرا إعدادات ويندوز...", WindowsSettings);
-            Step(all, log, "عم دوّر على إعدادات البرامج...", AppSettings);
-            Step(all, log, "عم دوّر على سيفات الألعاب...", Saves);
-            Step(all, log, "عم دوّر على ملفاتك...", PersonalFiles);
-            Step(all, log, "عم دوّر على شبكات الواي فاي...", Wifi);
-            Step(all, log, "عم دوّر على إضافات المتصفح والمفضلة...", More.Browser);
-            Step(all, log, "عم دوّر على أدوات البرمجة...", More.Developer);
-            Step(all, log, "عم دوّر على المهام والأجهزة...", More.Devices);
-            Step(all, log, "عم دوّر على المهام المجدولة...", More.Tasks);
-            Step(all, log, "عم دوّر على إعدادات ومودات الألعاب...", More.GameExtras);
-            Step(all, log, "عم دوّر على إعدادات برامجك المفضلة...", Favorites.Find);
-            if (log != null) log("عم جيب أيقونات البرامج...");
+
+            // The rest only read, and most of their time is spent waiting on other programs, so they run together.
+            var names = new[] { "البرامج", "التعريفات", "إعدادات ويندوز", "إعدادات البرامج", "سيفات الألعاب", "ملفاتك", "الواي فاي",
+                "المتصفح", "أدوات البرمجة", "الأجهزة", "المهام المجدولة", "مودات الألعاب", "برامجك المفضلة" };
+            var steps = Together(Programs, Drivers, WindowsSettings, AppSettings, Saves, PersonalFiles, Wifi,
+                More.Browser, More.Developer, More.Devices, More.Tasks, More.GameExtras, Favorites.Find);
+            var extras = Together(Plus.Find)[0];
+            var waiting = steps.ToList();
+            while (waiting.Count > 0)
+            {
+                var left = string.Join("، ", waiting.Select(w => names[Array.IndexOf(steps, w)]).Take(3));
+                log("عم أفحص: " + left + (waiting.Count > 3 ? "..." : ""));
+                waiting.RemoveAt(Task.WaitAny(waiting.ToArray()));
+            }
+            // Results keep their usual order, whichever finished first.
+            foreach (var step in steps) Collect(all, log, step);
+            log("عم جيب أيقونات البرامج...");
             Icons.Fill(all);
-            Step(all, log, "عم دوّر على ملاحظاتك وإعداداتك الإضافية...", Plus.Find);
+            Collect(all, log, extras);
             Plus.Usage(all);
             Familiar.Mark(all, true);
             all.AddRange(Accounts(all));
             return all;
         }
 
+        static Task<List<Item>>[] Together(params Func<IEnumerable<Item>>[] steps)
+        {
+            return steps.Select(f => Task.Factory.StartNew(() => f().ToList(), TaskCreationOptions.LongRunning)).ToArray();
+        }
+
+        static void Collect(List<Item> all, Action<string> log, Task<List<Item>> step)
+        {
+            try { all.AddRange(step.Result); }
+            catch (AggregateException ex) { log("ما قدرت أكمل هالخطوة: " + ex.InnerException.Message); }
+        }
         static void Step(List<Item> all, Action<string> log, string msg, Func<IEnumerable<Item>> f)
         {
             log(msg);
