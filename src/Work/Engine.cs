@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -56,6 +56,31 @@ namespace RestAura
             var code = Util.Run("robocopy", Q(from) + " " + Q(to) + " /E /XJD /MT:8 /R:0 /W:0 /NFL /NDL /NJH /NP " + extra, out output);
             // 8 and above means at least one file could not be copied.
             return code >= 0 && code < 8;
+        }
+
+        // Flash drives are very slow at writing thousands of small files, so such a folder is stored as one file.
+        // Personal files stay as they are, and so does anything too big for one file on FAT32.
+        const int BundleFiles = 300;
+
+        static bool Bundle(Item it, string source, List<string> files)
+        {
+            if (it.Kind != "folder" || it.Section == "files" || files.Count < BundleFiles) return false;
+            long total = 0;
+            foreach (var f in files)
+            {
+                var info = new FileInfo(Tree.Long(Path.Combine(source, f)));
+                if (info.Exists) total += info.Length;
+            }
+            return total < 3500L << 20;
+        }
+
+        // Open programs create and delete files while we copy: one that is gone from the source is not a loss.
+        public static bool NotCopied(string source, string copy)
+        {
+            var from = new FileInfo(Tree.Long(source));
+            if (!from.Exists) return false;
+            var to = new FileInfo(Tree.Long(copy));
+            return !to.Exists || to.Length != from.Length;
         }
 
         // ---------- backup ----------
@@ -128,9 +153,10 @@ namespace RestAura
             var archive = opt.Vault != null || opt.Compress;
             var rel = RelFor(it);
             var target = Path.Combine(dir, rel);
+            var packed = previous != null && previous.Get("pack") != null;
             var had = previous != null && previous.Get("rel") != null && previous.Get("ok") == "1" &&
-                      (previous.Get("enc") != null) == (opt.Vault != null) && (previous.Get("pack") != null) == (opt.Vault != null || opt.Compress) &&
-                      (opt.Vault != null || opt.Compress ? File.Exists(Tree.Long(target + ".rae")) : Directory.Exists(Tree.Long(target)));
+                      (previous.Get("enc") != null) == (opt.Vault != null) && (packed || !archive) &&
+                      (packed ? File.Exists(Tree.Long(target + ".rae")) : Directory.Exists(Tree.Long(target)));
 
             string source = null;        // folder that holds what gets stored
             string temp = null;          // export area outside the backup, removed afterwards
@@ -162,8 +188,10 @@ namespace RestAura
                 var files = Tree.Files(source, skipCaches, it.Kind == "folder" ? skip : null);
                 Directory.CreateDirectory(Tree.Long(Path.GetDirectoryName(target)));
                 int missing;
-                if (archive)
+                if (archive || Bundle(it, source, files))
                 {
+                    // An older backup may hold this folder as loose files.
+                    if (Directory.Exists(Tree.Long(target))) { Remove(target); File.Delete(Tree.Long(target + ".sums")); }
                     missing = (opt.Vault ?? Vault.Plain).Pack(target + ".rae", source, files, opt.Compress);
                     it.Data["pack"] = "1";
                     if (opt.Vault != null) it.Data["enc"] = "1";
@@ -171,6 +199,7 @@ namespace RestAura
                 else
                 {
                     if (it.Kind != "folder" && Directory.Exists(Tree.Long(target))) Remove(target);
+                    if (File.Exists(Tree.Long(target + ".rae"))) File.Delete(Tree.Long(target + ".rae"));
                     Directory.CreateDirectory(Tree.Long(target));
                     if (it.Kind == "folder" && opt.UpdateDir != null)
                     {
@@ -182,11 +211,7 @@ namespace RestAura
                         if (changed.Count > 0) Safety.KeepOld(target, changed, Path.Combine(dir, "history", DateTime.Now.ToString("yyyy-MM-dd-HHmmss"), rel));
                     }
                     Robocopy(source, target, (skipCaches ? Paths.CacheArgs() : "") + SkipArgs(source, skip));
-                    missing = files.Count(f =>
-                    {
-                        var copy = new FileInfo(Tree.Long(Path.Combine(target, f)));
-                        return !copy.Exists || copy.Length != new FileInfo(Tree.Long(Path.Combine(source, f))).Length;
-                    });
+                    missing = files.Count(f => NotCopied(Path.Combine(source, f), Path.Combine(target, f)));
                     Tree.WriteSums(target, target + ".sums");
                 }
                 it.Data["rel"] = rel;

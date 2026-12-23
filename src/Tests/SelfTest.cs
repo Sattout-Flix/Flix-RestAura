@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -124,6 +124,35 @@ namespace RestAura
                 check(label + " compare same", Tools.Compare(made.Dir, made.Dir).Contains("(0)"));
             }
             Tree.Excludes = new List<string>();
+
+            // a folder with many files is stored as one, and comes back file by file
+            var many = Path.Combine(work, "sandbox", "DOCUMENTS", "many");
+            Directory.CreateDirectory(Path.Combine(many, "sub"));
+            for (var n = 0; n < 500; n++) File.WriteAllText(Path.Combine(many, "sub", n + ".sav"), "save " + n);
+            var saves = new Item("saves", "folder", "many", "") { Selected = true };
+            saves.Data["path"] = Paths.Tokenize(many);
+            var bundleParent = Path.Combine(work, "bundled");
+            Directory.CreateDirectory(bundleParent);
+            var bundled = Engine.Backup(new List<Item> { saves }, new BackupOptions { Parent = bundleParent }, quiet);
+            check("many files stored as one", saves.Get("pack") == "1" && Directory.GetFiles(Path.Combine(bundled.Dir, "saves")).Length == 1);
+            check("bundle verifies", bundled.Problems.Count == 0 && Engine.Verify(bundled.Dir, null, quiet).Count == 0);
+            Engine.Backup(new List<Item> { saves }, new BackupOptions { UpdateDir = bundled.Dir }, quiet);
+            check("bundle update skips unchanged", saves.Status.Contains("ما تغيّر"));
+            File.WriteAllText(Path.Combine(many, "sub", "7.sav"), "changed save");
+            Engine.Backup(new List<Item> { saves }, new BackupOptions { UpdateDir = bundled.Dir }, quiet);
+            check("bundle update takes changes", !saves.Status.Contains("ما تغيّر"));
+            Directory.Delete(many, true);
+            var again = Manifest.Load(bundled.Dir).Items;
+            foreach (var i in again) i.Selected = i.Section == "saves";
+            Engine.Restore(bundled.Dir, again, null, quiet);
+            check("bundle round trip", Directory.Exists(many) && Directory.GetFiles(Path.Combine(many, "sub")).Length == 500 &&
+                  File.ReadAllText(Path.Combine(many, "sub", "7.sav")) == "changed save" && File.ReadAllText(Path.Combine(many, "sub", "499.sav")) == "save 499");
+
+            File.WriteAllText(Path.Combine(work, "there.txt"), "x");
+            check("vanished file is not a loss", !Engine.NotCopied(Path.Combine(work, "gone.tmp"), Path.Combine(work, "nowhere")) &&
+                  Engine.NotCopied(Path.Combine(work, "there.txt"), Path.Combine(work, "nowhere")));
+            check("pack ignores vanished file", Vault.Plain.Pack(Path.Combine(work, "gone.rae"), work, new List<string> { "there.txt", "gone.tmp" }) == 0 &&
+                  Vault.Plain.List(Path.Combine(work, "gone.rae")).Count == 1);
 
             var reg = "\"a\"=\"C:\\\\Users\\\\Old\\\\x\"\n\"b\"=\"C:\\\\Users\\\\Older\\\\y\"";
             var moved = Engine.RewriteProfile(reg, @"C:\Users\Old", @"C:\Users\New");

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -146,7 +146,7 @@ namespace RestAura
         public int Pack(string outFile, string root, List<string> files, bool compress = false)
         {
             var skipped = 0;
-            using (var fs = new FileStream(Tree.Long(outFile), FileMode.Create))
+            using (var fs = new FileStream(Tree.Long(outFile), FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20))
             using (var aes = Aes.Create())
             {
                 aes.GenerateIV();
@@ -166,7 +166,7 @@ namespace RestAura
                         if (Util.Cancel) throw new OperationCanceledException("توقّف");
                         FileStream src;
                         try { src = new FileStream(Tree.Long(Path.Combine(root, rel)), FileMode.Open, FileAccess.Read, FileShare.ReadWrite); }
-                        catch (Exception) { skipped++; continue; }
+                        catch (Exception) { if (File.Exists(Tree.Long(Path.Combine(root, rel)))) skipped++; continue; }
                         using (src)
                         {
                             var left = src.Length;
@@ -176,8 +176,12 @@ namespace RestAura
                             w.Write(File.GetLastWriteTimeUtc(Tree.Long(Path.Combine(root, rel))).Ticks);
                             while (left > 0)
                             {
-                                var n = src.Read(buffer, 0, (int)Math.Min(left, buffer.Length));
-                                if (n == 0) throw new IOException("الملف تغيّر وقت النسخ: " + rel);
+                                var want = (int)Math.Min(left, buffer.Length);
+                                int n;
+                                try { n = src.Read(buffer, 0, want); }
+                                catch (IOException) { n = 0; }
+                                // It shrank or got locked halfway: fill the announced size, count it, keep the rest of the folder.
+                                if (n == 0) { Array.Clear(buffer, 0, want); n = want; skipped++; while (left > 0) { w.Write(buffer, 0, n); left -= n; n = (int)Math.Min(left, buffer.Length); Array.Clear(buffer, 0, n); } break; }
                                 w.Write(buffer, 0, n);
                                 left -= n;
                             }
