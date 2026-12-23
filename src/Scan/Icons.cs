@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -132,6 +132,8 @@ namespace RestAura
             {
                 if (item.Get("icon") != null || item.Section == "drivers" || item.Section == "wifi") continue;
                 if (item.Kind == "reg" || item.Kind == "extension") continue;
+                // Personal folders are not programs: "Desktop" is not WhatsApp Desktop.
+                if (item.Section == "files") continue;
                 var picture = Find(sources, Plain(item.Name));
                 string other;
                 if (picture == null && Aliases.TryGetValue(Plain(item.Name), out other)) picture = Find(sources, other);

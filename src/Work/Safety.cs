@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -123,6 +123,7 @@ namespace RestAura
         public static string Unneeded()
         {
             var folder = Paths.Map()["DOWNLOADS"];
+            if (!Directory.Exists(folder)) return "مجلد التنزيلات مو موجود، ما في شي أفحصه.";
             var b = new StringBuilder("ملفات بالتنزيلات ممكن ما تلزمك (أقدم من 90 يوم). ما بحذف شي.\n\n");
             var ext = new[] { ".exe", ".msi", ".iso", ".zip", ".rar", ".7z", ".apk" };
             long total = 0;

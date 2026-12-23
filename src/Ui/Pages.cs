@@ -285,9 +285,10 @@ namespace RestAura
 
         void ShutdownSoon()
         {
-            Process.Start(new ProcessStartInfo("shutdown", "/s /t 90") { CreateNoWindow = true, UseShellExecute = false });
+            string ignored;
+            Util.Run("shutdown", "/s /t 90", out ignored);
             if (Message("الجهاز رح يطفي بعد دقيقة ونص.", "\uE7E8", null, 0, "إلغاء الإطفاء", "خلّيه يطفي") == 0)
-                Process.Start(new ProcessStartInfo("shutdown", "/a") { CreateNoWindow = true, UseShellExecute = false });
+                Util.Run("shutdown", "/a", out ignored);
         }
 
         void Weekly(bool on)

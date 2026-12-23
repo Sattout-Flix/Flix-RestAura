@@ -64,6 +64,7 @@ namespace RestAura
             {
                 if (args.Length > 0 && args[0] == "--selftest") return SelfTest.Run(args);
                 if (args.Length > 1 && args[0] == "--simulate") return Simulate.Run(args[1]);
+                if (args.Length > 1 && args[0] == "--sandbox") Sandbox.Start(args[1]);
                 if (args.Length > 0 && args[0] == "--auto") return AutoBackup();
                 LoadOptions();
                 if (args.Contains("--light")) Engine.Options.Light = true;
@@ -426,6 +427,8 @@ namespace RestAura
 
         static string PickFolder(string description)
         {
+            // In the sandbox the Windows picker is skipped: everything goes to one folder there.
+            if (Sandbox.Target != null) return Sandbox.Pick(description);
             var d = new WinForms.FolderBrowserDialog { Description = description, ShowNewFolderButton = true };
             return d.ShowDialog() == WinForms.DialogResult.OK ? d.SelectedPath : null;
         }
@@ -753,7 +756,7 @@ namespace RestAura
                 Finished();
                 Notify("RestAura: restore finished");
                 if (Options.RestartAfter && !Util.Cancel && failed == 0 && Ask("بدك أعيد تشغيل الجهاز هلأ؟ احفظ شغلك أول."))
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("shutdown", "/r /t 15") { CreateNoWindow = true, UseShellExecute = false });
+                    { string ignored; Util.Run("shutdown", "/r /t 15", out ignored); }
                 var lines = string.Join("\n", chosen.Where(i => i.Status.StartsWith("✗")).Select(i => i.Name + "  " + i.Status));
                 var buttons = new List<Tuple<string, Action>>();
                 if (failed > 0) buttons.Add(Tuple.Create("أعد الفاشل", (Action)Retry));
