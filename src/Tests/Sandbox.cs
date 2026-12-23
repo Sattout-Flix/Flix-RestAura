@@ -14,6 +14,7 @@ namespace RestAura
             @"^(winget (export|list) |powercfg /(getactivescheme|list|export) |netsh wlan export |schtasks /query |reg export |pnputil /(export-driver|enum)|robocopy |cmd /c (code --list|pip (list|freeze)|npm (ls|list)))",
             RegexOptions.IgnoreCase);
 
+        public static bool Downloads;   // let "winget download" really fetch installers
         public static string Target;    // stands in for whatever folder would have been picked
 
         // Asking for a backup gives the newest one there, anything else the folder itself.
@@ -44,6 +45,7 @@ namespace RestAura
             Util.Fake = (exe, args) =>
             {
                 if (Reads.IsMatch(exe + " " + args)) return null;
+                if (Downloads && exe == "winget" && args.StartsWith("download ")) return null;
                 File.AppendAllText(Path.Combine(Paths.TestRoot, "pretended.log"), exe + " " + args + Environment.NewLine);
                 return Tuple.Create(0, "");
             };

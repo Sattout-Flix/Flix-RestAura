@@ -136,6 +136,8 @@ namespace RestAura
         }
 
         // Spread a finished backup over several small drives, and put it back together.
+        public static long PartLimit;   // tests only: pretend each drive holds this many bytes
+
         public static int Split(string backup, Func<string> nextDrive)
         {
             var files = Tree.Files(backup, false).OrderByDescending(f => new FileInfo(Tree.Long(Path.Combine(backup, f))).Length).ToList();
@@ -144,7 +146,7 @@ namespace RestAura
             {
                 var drive = nextDrive();
                 if (drive == null) return -1;
-                var free = new DriveInfo(Path.GetPathRoot(drive)).AvailableFreeSpace - (50L << 20);
+                var free = PartLimit > 0 ? PartLimit : new DriveInfo(Path.GetPathRoot(drive)).AvailableFreeSpace - (50L << 20);
                 var target = Path.Combine(drive, Path.GetFileName(backup) + "-part" + (parts + 1));
                 var moved = new List<string>();
                 foreach (var rel in files)

@@ -67,6 +67,9 @@ namespace RestAura
                 if (args.Length > 1 && args[0] == "--sandbox") Sandbox.Start(args[1]);
                 // --pickers keeps the real Windows folder dialog, to try that too.
                 if (args.Contains("--pickers")) Sandbox.Target = null;
+                if (args.Contains("--downloads")) Sandbox.Downloads = true;
+                var part = Array.IndexOf(args, "--partsize");
+                if (part > 0 && Paths.TestRoot != null) Safety.PartLimit = long.Parse(args[part + 1]) << 10;
                 if (args.Length > 0 && args[0] == "--auto") return AutoBackup();
                 LoadOptions();
                 if (args.Contains("--light")) Engine.Options.Light = true;
@@ -76,6 +79,14 @@ namespace RestAura
                 var here = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
                 if (args.Length > 1 && args[0] == "--shot") return self.Shoot(args[1]);
                 if (args.Length > 1 && args[0] == "--resume") self.resumeDir = args[1];
+                // --hidden (sandbox only) keeps the window off screen, so trying buttons does not get in the way.
+                if (args.Contains("--hidden") && Paths.TestRoot != null)
+                {
+                    self.win.WindowStartupLocation = WindowStartupLocation.Manual;
+                    self.win.Left = -20000; self.win.Top = 0;
+                    self.win.ShowActivated = false; self.win.ShowInTaskbar = false;
+                    Snapshots(app);
+                }
                 self.win.Loaded += (s, e) =>
                 {
                     if (self.resumeDir != null) self.ContinueRestore();
@@ -798,6 +809,38 @@ namespace RestAura
         }
 
         // ---------- screenshots of every page, for checking the layout ----------
+        // Writing snap.txt into the sandbox saves a picture of every open window there, as <text>-<n>.png.
+        static void Snapshots(Application app)
+        {
+            var request = Path.Combine(Paths.TestRoot, "snap.txt");
+            var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(300) };
+            timer.Tick += (s, e) =>
+            {
+                if (!File.Exists(request)) return;
+                var name = File.ReadAllText(request).Trim();
+                File.Delete(request);
+                var n = 0;
+                foreach (Window w in app.Windows)
+                {
+                    var root = w.Content as FrameworkElement;
+                    if (root == null || !w.IsVisible || root.ActualWidth < 1) continue;
+                    var area = new Rect(0, 0, root.ActualWidth, root.ActualHeight);
+                    var picture = new DrawingVisual();
+                    using (var dc = picture.RenderOpen())
+                    {
+                        dc.DrawRectangle(w.Background, null, area);
+                        dc.DrawRectangle(new VisualBrush(root) { Stretch = Stretch.None }, null, area);
+                    }
+                    var bmp = new RenderTargetBitmap((int)area.Width, (int)area.Height, 96, 96, PixelFormats.Pbgra32);
+                    bmp.Render(picture);
+                    var png = new PngBitmapEncoder();
+                    png.Frames.Add(BitmapFrame.Create(bmp));
+                    using (var f = File.Create(Path.Combine(Paths.TestRoot, name + "-" + n++ + ".png"))) png.Save(f);
+                }
+            };
+            timer.Start();
+        }
+
         int Shoot(string outDir)
         {
             Directory.CreateDirectory(outDir);
