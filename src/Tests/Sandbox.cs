@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace RestAura
@@ -18,6 +19,18 @@ namespace RestAura
         // Asking for a backup gives the newest one there, anything else the folder itself.
         public static string Pick(string question)
         {
+            // picks.txt scripts several choices in a row: one folder per line, "cancel" for the Cancel button.
+            var script = Path.Combine(Paths.TestRoot, "picks.txt");
+            if (File.Exists(script))
+            {
+                var lines = File.ReadAllLines(script);
+                if (lines.Length > 0)
+                {
+                    File.WriteAllLines(script, lines.Skip(1).ToArray());
+                    File.AppendAllText(Path.Combine(Paths.TestRoot, "picked.log"), question + " => " + lines[0] + Environment.NewLine);
+                    return lines[0] == "cancel" ? null : Path.Combine(Paths.TestRoot, lines[0]);
+                }
+            }
             var backups = Directory.GetDirectories(Target, "RestAura-Backup-*");
             Array.Sort(backups);
             return question.Contains("RestAura-Backup") && backups.Length > 0 ? backups[backups.Length - 1] : Target;

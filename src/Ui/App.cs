@@ -65,6 +65,8 @@ namespace RestAura
                 if (args.Length > 0 && args[0] == "--selftest") return SelfTest.Run(args);
                 if (args.Length > 1 && args[0] == "--simulate") return Simulate.Run(args[1]);
                 if (args.Length > 1 && args[0] == "--sandbox") Sandbox.Start(args[1]);
+                // --pickers keeps the real Windows folder dialog, to try that too.
+                if (args.Contains("--pickers")) Sandbox.Target = null;
                 if (args.Length > 0 && args[0] == "--auto") return AutoBackup();
                 LoadOptions();
                 if (args.Contains("--light")) Engine.Options.Light = true;
@@ -184,10 +186,11 @@ namespace RestAura
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             row.Children.Add(new TextBlock { Text = icon, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 16, Width = 30,
-                VerticalAlignment = VerticalAlignment.Center, Foreground = check ? Brush("#FF8A1F") : Brush("#A3AAB8") });
+                VerticalAlignment = VerticalAlignment.Center, Foreground = Brush("#A3AAB8") });
+            if (check) ((TextBlock)row.Children[0]).SetResourceReference(TextBlock.ForegroundProperty, "Accent");
             row.Children.Add(new TextBlock { Text = title });
             var rb = new RadioButton { Content = row, Style = (Style)win.Resources["Nav"], IsChecked = check, Tag = key, GroupName = "nav" };
-            rb.Checked += (s, e) => { ((TextBlock)row.Children[0]).Foreground = Brush("#FF8A1F"); Show(key); };
+            rb.Checked += (s, e) => { ((TextBlock)row.Children[0]).SetResourceReference(TextBlock.ForegroundProperty, "Accent"); Show(key); };
             rb.Unchecked += (s, e) => ((TextBlock)row.Children[0]).Foreground = Brush("#A3AAB8");
             nav.Children.Add(rb);
         }

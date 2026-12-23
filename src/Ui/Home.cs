@@ -343,7 +343,8 @@ namespace RestAura
             {
                 var item = RowAt(e.OriginalSource as DependencyObject);
                 if (item == null) return;
-                if (e.ClickCount == 2) { Details(item); return; }
+                // The first click of a double click already flipped the row, so flip it back before opening.
+                if (e.ClickCount == 2) { item.Selected = !item.Selected; Details(item); return; }
                 painting = !item.Selected;
                 item.Selected = painting.Value;
             };
