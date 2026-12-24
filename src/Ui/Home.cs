@@ -69,7 +69,7 @@ namespace RestAura
                 StrokeEndLineCap = PenLineCap.Triangle, RenderTransform = spin
             };
             ring.SetResourceReference(Shape.StrokeProperty, "Orange");
-            spin.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(0, 360, TimeSpan.FromSeconds(9)) { RepeatBehavior = RepeatBehavior.Forever });
+            Forever(spin, RotateTransform.AngleProperty, new DoubleAnimation(0, 360, TimeSpan.FromSeconds(9)));
             art.Children.Add(ring);
             for (var i = 0; i < 3; i++)
             {
@@ -79,16 +79,32 @@ namespace RestAura
                 Canvas.SetTop(tile, i == 2 ? 62 : 40);
                 if (i == 1) Canvas.SetLeft(tile, 62);
                 art.Children.Add(tile);
-                Forever(tile, UIElement.OpacityProperty, 0.35, 1, 1.1 + i * 0.45);
+                Forever(tile, UIElement.OpacityProperty, new DoubleAnimation(0.35, 1, TimeSpan.FromSeconds(1.1 + i * 0.45)) { AutoReverse = true });
             }
 
             Swatches(Find<StackPanel>("Dots"), 18);
             foreach (Button b in Find<StackPanel>("Dots").Children) ((Border)b.Tag).Background = Brushes.White;
         }
 
-        static void Forever(UIElement target, DependencyProperty property, double from, double to, double seconds)
+        // What moves without end on the home page. It costs work the whole time, so it stands still when nobody looks at it.
+        readonly List<AnimationClock> moving = new List<AnimationClock>();
+
+        AnimationClock Forever(IAnimatable target, DependencyProperty property, DoubleAnimation how)
         {
-            target.BeginAnimation(property, new DoubleAnimation(from, to, TimeSpan.FromSeconds(seconds)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
+            how.RepeatBehavior = RepeatBehavior.Forever;
+            Timeline.SetDesiredFrameRate(how, 30);
+            var clock = how.CreateClock();
+            target.ApplyAnimationClock(property, clock);
+            moving.Add(clock);
+            Live();
+            return clock;
+        }
+
+        void Live(bool? told = null)
+        {
+            var on = told ?? (section == "home" && win.IsActive && win.WindowState != WindowState.Minimized);
+            foreach (var clock in moving)
+                if (on) clock.Controller.Resume(); else clock.Controller.Pause();
         }
 
         static string BackupAge()

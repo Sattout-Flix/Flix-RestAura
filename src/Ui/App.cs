@@ -18,7 +18,7 @@ using WinForms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("RestAura")]
 [assembly: AssemblyProduct("RestAura")]
-[assembly: AssemblyVersion("1.1.1.0")]
+[assembly: AssemblyVersion("1.1.2.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace RestAura
@@ -116,6 +116,12 @@ namespace RestAura
                 win = (Window)XamlReader.Parse(Lang.Xaml(Themed(s.ReadToEnd()))
                     .Replace("__FLOW__", Lang.Direction).Replace("__BACK__", Lang.English ? "RightToLeft" : "LeftToRight").Replace("__SIDE__", "Left"));
             win.Resources["SwatchLine"] = Brush("#F4F6FA");
+            foreach (var clock in moving) clock.Controller.Remove();   // those of the window before this one
+            moving.Clear();
+            beamClock = null;
+            win.Activated += (s, e) => Live();
+            win.Deactivated += (s, e) => Live();
+            win.StateChanged += (s, e) => Live();
             ApplyAccent();
             ring = null;
             toolButtons.Clear();
@@ -337,6 +343,7 @@ namespace RestAura
             Find<Button>("BtnRetry").Visibility = !busy && items.Any(i => i.Status.StartsWith("✗") && i.Get("ok") != "0") && restoreDir != null && section != "old" ? Visibility.Visible : Visibility.Collapsed;
             UpdateSummary();
             ShowBar();
+            Live();
         }
 
         // What is selected only matters beside the lists. While something runs, its progress shows everywhere.

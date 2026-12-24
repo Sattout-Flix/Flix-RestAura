@@ -1,4 +1,14 @@
 {
+ "1.1.2": {
+  "ar": [
+   ["restart", "لا سواد عند التكبير", "كان جزء من النافذة يبقى أسود أحيانًا بعد سحبها من اليسار. قد تهتز القائمة قليلًا بالعربية أثناء السحب، ونعمل على ذلك."],
+   ["offline", "أخف على الجهاز", "تتوقف حركات الصفحة الرئيسية حين لا تكون أمامك، فلا يعمل المعالج بلا داعٍ."]
+  ],
+  "en": [
+   ["restart", "No black part after resizing", "Part of the window sometimes stayed black after dragging its left edge. In Arabic the menu may tremble a little while you drag; we are working on it."],
+   ["offline", "Lighter on the computer", "The motion on the home page stops when it isn't in front of you, so the processor doesn't work for nothing."]
+  ]
+ },
  "1.1.1": {
   "ar": [
    ["restart", "تكبير بدون رجفة", "تبقى القائمة ثابتة في مكانها وأنت تكبّر النافذة أو تصغّرها، من أي جهة."],
