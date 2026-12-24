@@ -14,50 +14,40 @@ namespace RestAura
     // Browser add-ons and bookmarks, developer tools, scheduled tasks, device software and game extras.
     public static class More
     {
-        static readonly string[][] Browsers = {
-            new[] { "Chrome", @"Google\Chrome\User Data", "https://chromewebstore.google.com/detail/" },
-            new[] { "Edge", @"Microsoft\Edge\User Data", "https://microsoftedge.microsoft.com/addons/detail/" },
-            new[] { "Brave", @"BraveSoftware\Brave-Browser\User Data", "https://chromewebstore.google.com/detail/" } };
-
         static Dictionary<string, object> Json(string file)
         {
             try { return new JavaScriptSerializer { MaxJsonLength = int.MaxValue, RecursionLimit = 1000 }.DeserializeObject(File.ReadAllText(file, Encoding.UTF8)) as Dictionary<string, object>; }
             catch (Exception) { return null; }
         }
 
-        static IEnumerable<string> Profiles(string userData)
-        {
-            if (!Directory.Exists(userData)) return new string[0];
-            return Directory.GetDirectories(userData).Where(d => Path.GetFileName(d) == "Default" || Path.GetFileName(d).StartsWith("Profile "));
-        }
-
         public static IEnumerable<Item> Browser()
         {
-            var local = Paths.Map()["LOCALAPPDATA"];
             var seen = new HashSet<string>();
-            foreach (var b in Browsers)
-                foreach (var profile in Profiles(Path.Combine(local, b[1])))
+            foreach (var b in Browsers.All)
+                foreach (var profile in Browsers.Profiles(b))
                 {
                     var marks = Path.Combine(profile, "Bookmarks");
                     if (File.Exists(marks))
                     {
-                        var it = new Item("browser", "bookmarks", "مفضلة " + b[0] + " (" + Path.GetFileName(profile) + ")", "ملف بيتستورد بأي متصفح") { Selected = true };
+                        var it = new Item("browser", "bookmarks", "مفضلة " + b.Name + " (" + Path.GetFileName(profile) + ")", "كل المواقع والمجلدات المحفوظة") { Selected = true };
                         it.Data["path"] = Paths.Tokenize(marks);
                         yield return it;
                     }
+                    foreach (var part in Browsers.Find(b, profile)) yield return part;
+                    if (b.Firefox) continue;
                     var extensions = Path.Combine(profile, "Extensions");
                     if (!Directory.Exists(extensions)) continue;
                     foreach (var ext in Directory.GetDirectories(extensions))
                     {
                         var id = Path.GetFileName(ext);
-                        if (!Regex.IsMatch(id, "^[a-p]{32}$") || !seen.Add(b[0] + id)) continue;
+                        if (!Regex.IsMatch(id, "^[a-p]{32}$") || !seen.Add(b.Name + id)) continue;
                         var version = Directory.GetDirectories(ext).LastOrDefault();
                         var manifest = version == null ? null : Json(Path.Combine(version, "manifest.json"));
                         if (manifest == null || !manifest.ContainsKey("name")) continue;
                         var name = Convert.ToString(manifest["name"]);
                         if (name.StartsWith("__MSG_")) name = Message(version, manifest, name) ?? id;
-                        var item = new Item("browser", "extension", name, "إضافة " + b[0]) { Selected = true };
-                        item.Data["url"] = b[2] + id;
+                        var item = new Item("browser", "extension", name, "إضافة " + b.Name) { Selected = true };
+                        item.Data["url"] = b.Store + id;
                         item.Data["id"] = id;
                         var picture = Icons.FromExtension(version, manifest);
                         if (picture != null) item.Data["icon"] = picture;
@@ -224,7 +214,7 @@ namespace RestAura
             }
         }
 
-        static IEnumerable<string> Libraries()
+        public static IEnumerable<string> Libraries()
         {
             var steam = Paths.SteamDir;
             if (steam == null) return new string[0];

@@ -1,61 +1,243 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
 
 namespace RestAura
 {
-    // Fonts, section colours and window corners.
+    // Fonts, colors, window corners, and the pieces that every page is made of.
     public partial class App
     {
-        public static readonly string[] FontNames = { "Dubai", "Segoe UI", "Tahoma" };
+        static string T(string text) { return Lang.T(text); }
 
-        static FontFamily dubai;
+        static FlowDirection Flow { get { return Lang.English ? FlowDirection.LeftToRight : FlowDirection.RightToLeft; } }
+
+        // ---------- font ----------
+        static FontFamily archivo;
 
         // The font travels inside the program, so a freshly formatted computer shows it too.
-        static FontFamily Dubai()
+        // It has Latin letters only: Arabic comes from Segoe UI, as in Flix Desk.
+        static FontFamily Archivo()
         {
-            if (dubai != null) return dubai;
-            var folder = Path.Combine(Path.GetTempPath(), "RestAura-fonts");
+            if (archivo != null) return archivo;
+            var folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "RestAura-fonts");
             var assembly = Assembly.GetExecutingAssembly();
-            var found = false;
             try
             {
                 Directory.CreateDirectory(folder);
-                foreach (var name in assembly.GetManifestResourceNames())
-                {
-                    if (!name.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase)) continue;
-                    found = true;
-                    var file = Path.Combine(folder, name);
+                foreach (var name in assembly.GetManifestResourceNames().Where(n => n.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase)))
                     using (var source = assembly.GetManifestResourceStream(name))
                     {
+                        var file = System.IO.Path.Combine(folder, name);
                         if (File.Exists(file) && new FileInfo(file).Length == source.Length) continue;
                         using (var target = File.Create(file)) source.CopyTo(target);
                     }
-                }
+                archivo = new FontFamily(new Uri(folder + "\\"), "./#Archivo, Segoe UI");
             }
-            catch (Exception) { }
-            dubai = found ? new FontFamily(new Uri(folder + "\\"), "./#Dubai, Segoe UI") : new FontFamily("Dubai, Segoe UI");
-            return dubai;
+            catch (Exception) { archivo = new FontFamily("Segoe UI"); }
+            return archivo;
         }
+
+        // For the names RESTAURA and FLIX, used with the weight Black in italic.
+        static FontFamily Heavy() { return Archivo(); }
 
         static FontFamily ChosenFont()
         {
-            var i = Math.Max(0, Math.Min(FontNames.Length - 1, Options.Font));
-            return i == 0 ? Dubai() : new FontFamily(FontNames[i]);
+            return string.IsNullOrEmpty(Options.FontName) ? Archivo() : new FontFamily(Options.FontName + ", Segoe UI");
+        }
+
+        static List<string> InstalledFonts()
+        {
+            return Fonts.SystemFontFamilies.Select(f => f.Source).Where(n => n.IndexOf("MDL2") < 0 && n.IndexOf("Fluent Icons") < 0 && n.IndexOf('#') < 0)
+                .Distinct().OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
         }
 
         void ApplyFont()
         {
             win.FontFamily = ChosenFont();
-            win.FontSize = Options.Font == 0 ? 15.5 : 14;
+            win.FontSize = 15;
             TextOptions.SetTextFormattingMode(win, TextFormattingMode.Ideal);
+            foreach (var name in new[] { "Word", "HeroWord", "FlixWord" }) Find<TextBlock>(name).FontFamily = Heavy();
         }
 
+        static ImageSource Asset(string name)
+        {
+            using (var source = Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
+            {
+                var bytes = new MemoryStream();
+                source.CopyTo(bytes);
+                return Picture(bytes.ToArray());
+            }
+        }
+
+        // ---------- color ----------
+        // Main, light, high, low, pale, the words on it, and two for the sky: the same as in Flix Desk.
+        public static readonly string[][] Accents = {
+            new[] { "#FF7A00", "#FFA040", "#FF9F45", "#E8540C", "#FFD2A6", "#FFFFFF", "#7A2A55", "#3A1650" },
+            new[] { "#2F7DF6", "#7DBCFF", "#66A9FF", "#1D4FD8", "#BCD9FF", "#FFFFFF", "#184A8A", "#1A2068" },
+            new[] { "#F5B800", "#FFD45C", "#FFD451", "#D69200", "#FFEAB0", "#241800", "#7E461E", "#421E3A" },
+            new[] { "#20B254", "#74E6A0", "#52D683", "#15803D", "#C4F5D5", "#FFFFFF", "#125C4E", "#102E4A" },
+            new[] { "#8B5CF6", "#C4A8FF", "#AB88FF", "#6D28D9", "#DDCEFF", "#FFFFFF", "#70267C", "#301874" },
+            new[] { "#EE3344", "#FF8088", "#FF6470", "#B8142A", "#FFC9CD", "#FFFFFF", "#861A34", "#46103A" } };
+        static readonly string[] AccentNames = { "برتقالي", "أزرق", "أصفر", "أخضر", "بنفسجي", "أحمر" };
+        const int Own = 6;   // a color of the person's own
+
+        static Color Hex(string s) { return (Color)ColorConverter.ConvertFromString(s); }
+        static Color Fade(Color c, double share) { return Color.FromArgb((byte)(255 * share), c.R, c.G, c.B); }
+
+        static double Bright(Color c)
+        {
+            Func<byte, double> one = v => { var x = v / 255.0; return x <= 0.03928 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4); };
+            return 0.2126 * one(c.R) + 0.7152 * one(c.G) + 0.0722 * one(c.B);
+        }
+
+        static Color Hsl(double h, double s, double l)
+        {
+            Func<double, byte> one = n => { var k = (n + h / 30) % 12; return (byte)Math.Round(255 * (l - s * Math.Min(l, 1 - l) * Math.Max(-1, Math.Min(Math.Min(k - 3, 9 - k), 1)))); };
+            return Color.FromRgb(one(0), one(8), one(4));
+        }
+
+        // Works out what goes with any color, so that words on it can be read and it is seen on the dark window.
+        static Color[] Around(Color c)
+        {
+            double r = c.R / 255.0, g = c.G / 255.0, b = c.B / 255.0, top = Math.Max(r, Math.Max(g, b)), low = Math.Min(r, Math.Min(g, b)), d = top - low, l = (top + low) / 2;
+            var h = d == 0 ? 0 : top == r ? (g - b) / d % 6 : top == g ? (b - r) / d + 2 : (r - g) / d + 4;
+            h = (h * 60 + 360) % 360;
+            var s = d == 0 ? 0 : d / (1 - Math.Abs(2 * l - 1));
+            while (Bright(Hsl(h, s, l)) < 0.13 && l < 0.95) l += 0.01;
+            while (Bright(Hsl(h, s, l)) > 0.55 && l > 0.05) l -= 0.01;
+            var light = Math.Min(0.9, l + 0.15);
+            while (Bright(Hsl(h, s, light)) > 0.72 && light > l) light -= 0.01;
+            var warm = h < 70 || h > 320;
+            Func<double, double, Color> sky = (by, at) => Hsl((h + (warm ? -by : by * 0.4) + 360) % 360, s * 0.6, at);
+            return new[] { Hsl(h, s, l), Hsl(h, s, light), Hsl(h, s, Math.Min(light, l + 0.09)), Hsl(h, s, l * 0.74), Hsl(h, s, 0.88),
+                Bright(Hsl(h, s, l)) > 0.36 ? Hsl(h, s * 0.8, 0.08) : Colors.White, sky(45, 0.3), sky(80, 0.2) };
+        }
+
+        static Color[] AccentColors(int which)
+        {
+            if (which == Own)
+                try { return Around(Hex(Options.OwnAccent)); }
+                catch (Exception) { which = 0; }
+            return Accents[Math.Max(0, Math.Min(Accents.Length - 1, which))].Select(Hex).ToArray();
+        }
+
+        static Brush Down(Color from, Color to) { return new LinearGradientBrush(from, to, 90); }
+
+        static Brush Light(Color c, double strength, double x, double y, double rx, double ry)
+        {
+            var b = new RadialGradientBrush { Center = new Point(x, y), GradientOrigin = new Point(x, y), RadiusX = rx, RadiusY = ry };
+            b.GradientStops.Add(new GradientStop(Fade(c, strength), 0));
+            b.GradientStops.Add(new GradientStop(Fade(c, 0), 0.72));
+            return b;
+        }
+
+        void ApplyAccent()
+        {
+            var a = AccentColors(Options.Accent);
+            var r = win.Resources;
+            Color main = a[0], light = a[1], high = a[2], low = a[3];
+            r["Orange"] = Down(high, main);
+            r["Accent"] = new SolidColorBrush(main);
+            r["Accent2"] = new SolidColorBrush(Options.Light ? low : light);
+            r["HeroAccent"] = new SolidColorBrush(light);
+            r["OnAccent"] = new SolidColorBrush(a[5]);
+            r["AccentSoft"] = new SolidColorBrush(Fade(main, 0.1));
+            r["AccentEdge"] = new SolidColorBrush(Fade(main, 0.28));
+            r["WordFill"] = Options.Light ? new SolidColorBrush(Hex("#14171D")) : Down(Colors.White, a[4]);
+            r["MarkHead"] = new SolidColorBrush(high);
+            r["MarkGlow"] = Light(main, 0.55, 0.5, 0.95, 0.55, 0.5);
+            var fill = new LinearGradientBrush { StartPoint = new Point(0.2, 0), EndPoint = new Point(0.8, 1) };
+            fill.GradientStops.Add(new GradientStop(high, 0));
+            fill.GradientStops.Add(new GradientStop(main, 0.55));
+            fill.GradientStops.Add(new GradientStop(low, 1));
+            r["BadgeFill"] = fill;
+            r["CardGlow"] = Light(main, 0.16, 0.15, -0.1, 0.8, 0.9);
+            r["SideGlow"] = new LinearGradientBrush(new GradientStopCollection { new GradientStop(Fade(main, 0.06), 0), new GradientStop(Fade(main, 0), 0.4) }, 90);
+            r["PageGlow"] = Light(main, 0.13, 0.15, -0.1, 0.74, 0.6);
+            r["Sky1"] = Light(a[7], 0.85, 0.54, 0.2, 0.52, 1.34);
+            r["Sky2"] = Light(a[6], 0.75, 0.92, 0.4, 0.56, 1.43);
+            r["Sky3"] = Light(main, 0.75, 0.74, 1.08, 0.45, 1.16);
+
+            // The light that goes around the edge of the picture.
+            var turn = new RotateTransform(0, 0.5, 0.5);
+            var beam = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0), RelativeTransform = turn };
+            beam.GradientStops.Add(new GradientStop(Fade(main, 0), 0.45));
+            beam.GradientStops.Add(new GradientStop(main, 0.85));
+            beam.GradientStops.Add(new GradientStop(light, 1));
+            turn.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(0, 360, TimeSpan.FromSeconds(9)) { RepeatBehavior = RepeatBehavior.Forever });
+            Find<Border>("Beam").BorderBrush = beam;
+        }
+
+        Brush Accent { get { return (Brush)win.Resources["Accent"]; } }
+
+        void ChooseAccent(int which)
+        {
+            Options.Accent = which;
+            SaveOptions();
+            ApplyAccent();
+            foreach (var row in swatches) MarkSwatch(row);
+        }
+
+        readonly List<StackPanel> swatches = new List<StackPanel>();
+
+        // The colors as small icons, with a line under the chosen one, the way a taskbar marks a program that runs.
+        void Swatches(StackPanel row, double size)
+        {
+            row.FlowDirection = FlowDirection.LeftToRight;
+            for (var i = 0; i <= Own; i++)
+            {
+                var n = i;
+                Brush fill;
+                if (i < Own) fill = new LinearGradientBrush(Hex(Accents[i][1]), Hex(Accents[i][3]), 60);
+                else
+                {
+                    var all = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
+                    var colors = new[] { "#FF4D4D", "#FFC53D", "#52D683", "#38BDF8", "#8B5CF6", "#F472B6" };
+                    for (var c = 0; c < colors.Length; c++) all.GradientStops.Add(new GradientStop(Hex(colors[c]), c / 5.0));
+                    fill = all;
+                }
+                var face = new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size * 0.26), Background = fill, HorizontalAlignment = HorizontalAlignment.Center };
+                var line = new Border { Width = 14, Height = 3, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
+                line.SetResourceReference(Border.BackgroundProperty, "SwatchLine");
+                var both = new StackPanel { Width = size + 16 };
+                both.Children.Add(face);
+                both.Children.Add(line);
+                var b = new Button { Content = both, Tag = line, ToolTip = T(i < Own ? AccentNames[i] : "لون من عندك"), Padding = new Thickness(0, 4, 0, 4), Background = Brushes.Transparent, BorderBrush = Brushes.Transparent };
+                System.Windows.Automation.AutomationProperties.SetName(b, (string)b.ToolTip);
+                b.Template = PlainButton();
+                b.Click += (s, e) => { if (n == Own) PickColor(b); else ChooseAccent(n); };
+                row.Children.Add(b);
+            }
+            swatches.Add(row);
+            MarkSwatch(row);
+        }
+
+        static void MarkSwatch(StackPanel row)
+        {
+            for (var i = 0; i < row.Children.Count; i++)
+                ((UIElement)((Button)row.Children[i]).Tag).Visibility = i == Math.Min(Own, Math.Max(0, Options.Accent)) ? Visibility.Visible : Visibility.Hidden;
+        }
+
+        // Only what is in it, with its opacity as the answer to the pointer.
+        static ControlTemplate PlainButton()
+        {
+            return (ControlTemplate)System.Windows.Markup.XamlReader.Parse("<ControlTemplate TargetType=\"Button\" xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\">" +
+                "<Border x:Name=\"b\" Background=\"Transparent\" CornerRadius=\"8\" Padding=\"{TemplateBinding Padding}\"><ContentPresenter/></Border><ControlTemplate.Triggers>" +
+                "<Trigger Property=\"IsMouseOver\" Value=\"True\"><Setter TargetName=\"b\" Property=\"Background\" Value=\"#20FFFFFF\"/></Trigger>" +
+                "<Trigger Property=\"IsKeyboardFocused\" Value=\"True\"><Setter TargetName=\"b\" Property=\"Background\" Value=\"#30FFFFFF\"/></Trigger></ControlTemplate.Triggers></ControlTemplate>");
+        }
+
+        // ---------- the slices of the space chart ----------
         static readonly string[][] SectionColors = {
             new[] { "programs", "#4DA3FF", "#2563EB" }, new[] { "games", "#B57BFF", "#7C3AED" }, new[] { "drivers", "#3DDC84", "#0E9F6E" },
             new[] { "windows", "#38D5E8", "#0891B2" }, new[] { "appsettings", "#FF9F45", "#EA580C" }, new[] { "saves", "#FF5C8A", "#E11D62" },
@@ -69,28 +251,177 @@ namespace RestAura
             return Brushes.Gray;
         }
 
+        // ---------- pieces ----------
+        Border Card(UIElement child, double radius = 16)
+        {
+            return new Border { Background = (Brush)win.Resources["CardFill"], BorderBrush = Brush("#22262F"), BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(radius), Padding = new Thickness(18, 14, 18, 14), Margin = new Thickness(0, 0, 10, 10), Child = child };
+        }
+
+        // A rounded square with a drawing. Solid ones are lit in the color of the program.
+        Border Badge(string icon, bool solid)
+        {
+            FrameworkElement face;
+            DependencyProperty ink;
+            if (Lines.Has(icon)) { face = Lines.Draw(icon, 22); ink = Shape.StrokeProperty; }
+            else
+            {
+                face = new TextBlock { Text = icon, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 20, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                ink = TextBlock.ForegroundProperty;
+            }
+            var b = new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 16, 0), Child = face, VerticalAlignment = VerticalAlignment.Center };
+            face.SetResourceReference(ink, solid ? "OnAccent" : "Accent");
+            b.SetResourceReference(Border.BackgroundProperty, solid ? "BadgeFill" : "AccentSoft");
+            b.SetResourceReference(Border.BorderBrushProperty, solid ? "BadgeFill" : "AccentEdge");
+            return b;
+        }
+
+        // The badge of something that is off.
+        Border Dim(string icon)
+        {
+            var b = Badge(icon, false);
+            b.Background = Brush("#1B1F2A");
+            b.BorderBrush = Brush("#2B3242");
+            var line = b.Child as Shape;
+            if (line != null) line.Stroke = Brush("#7D869B");
+            return b;
+        }
+
+        static ScrollViewer Page(UIElement content)
+        {
+            return new ScrollViewer { Content = content, Padding = new Thickness(28, 6, 28, 16), Visibility = Visibility.Collapsed, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        }
+
+        void PageHead(Panel page, string title, string lead)
+        {
+            page.Children.Add(new TextBlock { Text = T(title), FontSize = 24, FontWeight = FontWeights.Bold });
+            page.Children.Add(new TextBlock { Text = T(lead), FontSize = 14, Foreground = Brush("#A6AEBD"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 14) });
+        }
+
+        TextBlock Heading(string text)
+        {
+            return new TextBlock { Text = T(text), FontWeight = FontWeights.Bold, FontSize = 13, Margin = new Thickness(4, 8, 4, 8), Foreground = Brush("#7D869B") };
+        }
+
+        // One line of a page: a drawing, what it is, and what to do with it.
+        Border Row(Panel page, string icon, string title, string note, FrameworkElement control)
+        {
+            var dock = new DockPanel();
+            var badge = Badge(icon, false);
+            DockPanel.SetDock(badge, Dock.Left);
+            dock.Children.Add(badge);
+            if (control != null)
+            {
+                control.VerticalAlignment = VerticalAlignment.Center;
+                control.Margin = new Thickness(18, 0, 0, 0);
+                DockPanel.SetDock(control, Dock.Right);
+                dock.Children.Add(control);
+                System.Windows.Automation.AutomationProperties.SetName(control, T(title));
+            }
+            var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            words.Children.Add(new TextBlock { Text = T(title), FontWeight = FontWeights.Bold, FontSize = 15.5, TextWrapping = TextWrapping.Wrap });
+            if (!string.IsNullOrEmpty(note)) words.Children.Add(new TextBlock { Text = T(note), FontSize = 13.5, Foreground = Brush("#A6AEBD"), TextWrapping = TextWrapping.Wrap });
+            dock.Children.Add(words);
+            var card = Card(dock);
+            card.Margin = new Thickness(0, 0, 0, 10);
+            Lift(card);
+            page.Children.Add(card);
+            return card;
+        }
+
+        static Button Ghost(string title, Action click)
+        {
+            var b = new Button { Content = T(title) };
+            b.Click += (s, e) => click();
+            return b;
+        }
+
+        int segments;
+
+        FrameworkElement Seg(string[] names, int chosen, Action<int> pick)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            var group = "seg" + segments++;
+            for (var i = 0; i < names.Length; i++)
+            {
+                var n = i;
+                var one = new RadioButton { Content = T(names[i]), Style = (Style)win.Resources["Seg"], GroupName = group, IsChecked = i == chosen };
+                one.Click += (s, e) => pick(n);
+                row.Children.Add(one);
+            }
+            return new Border { Background = Brush("#0A0C10"), BorderBrush = Brush("#22262F"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(13), Padding = new Thickness(3), Child = row };
+        }
+
         [DllImport("dwmapi.dll")]
         static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
 
         // Windows 11 rounds the corners when asked; older versions ignore the call.
         void RoundCorners()
         {
-            win.SourceInitialized += (s, e) =>
+            var it = win;
+            it.SourceInitialized += (s, e) =>
             {
-                try { var round = 2; DwmSetWindowAttribute(new WindowInteropHelper(win).Handle, 33, ref round, 4); }
+                try { var round = 2; DwmSetWindowAttribute(new WindowInteropHelper(it).Handle, 33, ref round, 4); }
                 catch (Exception) { }
+            };
+            // After the window's own handler, which has to be asked second.
+            EventHandler shown = null;
+            it.ContentRendered += shown = (s, e) =>
+            {
+                it.ContentRendered -= shown;   // new content raises it again
+                var source = HwndSource.FromHwnd(new WindowInteropHelper(it).Handle);
+                if (source != null) source.AddHook(HoldStill);
             };
         }
 
-        // Small headings that group the long menu.
-        void NavGroup(StackPanel nav, string title)
+        [StructLayout(LayoutKind.Sequential)]
+        struct Edges { public int Left, Top, Right, Bottom; }
+
+        bool sizing;
+
+        // While an edge is dragged, Windows shows the old picture for a moment before the new one is drawn. It has to stay
+        // against the side the menu is on (the right one in Arabic), or everything shakes.
+        IntPtr HoldStill(IntPtr window, int message, IntPtr w, IntPtr l, ref bool handled)
         {
-            nav.Children.Add(new TextBlock { Text = title, FontSize = 12, Foreground = Brush("#6B7280"), Margin = new Thickness(14, 10, 14, 2) });
+            if (message == 0x231) sizing = true;          // WM_ENTERSIZEMOVE
+            else if (message == 0x232) sizing = false;    // WM_EXITSIZEMOVE
+            else if (message == 0x83 && sizing && w != IntPtr.Zero)   // WM_NCCALCSIZE: the new window, the old window, the old inside
+            {
+                var size = Marshal.SizeOf(typeof(Edges));
+                var now = (Edges)Marshal.PtrToStructure(l, typeof(Edges));
+                var old = (Edges)Marshal.PtrToStructure(l + 2 * size, typeof(Edges));
+                int wide = Math.Min(now.Right - now.Left, old.Right - old.Left), high = Math.Min(now.Bottom - now.Top, old.Bottom - old.Top);
+                var to = new Edges { Left = Lang.English ? now.Left : now.Right - wide, Top = now.Top, Bottom = now.Top + high };
+                var from = new Edges { Left = Lang.English ? old.Left : old.Right - wide, Top = old.Top, Bottom = old.Top + high };
+                to.Right = to.Left + wide;
+                from.Right = from.Left + wide;
+                Marshal.StructureToPtr(to, l + size, false);
+                Marshal.StructureToPtr(from, l + 2 * size, false);
+                handled = true;
+                return (IntPtr)0x400;   // WVR_VALIDRECTS
+            }
+            return IntPtr.Zero;
         }
 
-        System.Collections.Generic.List<RadioButton> NavButtons()
+        List<RadioButton> NavButtons()
         {
-            return System.Linq.Enumerable.ToList(System.Linq.Enumerable.OfType<RadioButton>(System.Linq.Enumerable.Cast<object>(Find<StackPanel>("Nav").Children)));
+            return Find<StackPanel>("Nav").Children.OfType<RadioButton>().ToList();
+        }
+
+        // ---------- light and dark ----------
+        // The window is written in dark colors; the light theme swaps them.
+        static readonly string[][] LightColors = {
+            new[] { "#0B0D12", "#F3F4F7" }, new[] { "#12151D", "#FFFFFF" }, new[] { "#14171F", "#FCFCFD" }, new[] { "#1B1F2A", "#EDEFF4" }, new[] { "#252B38", "#E6E9EF" },
+            new[] { "#2B3242", "#D8DDE6" }, new[] { "#22262F", "#DEE2EA" }, new[] { "#2A2E37", "#D5DAE3" }, new[] { "#3B414E", "#B4BCCA" }, new[] { "#5D6880", "#C2C9D6" },
+            new[] { "#F4F6FA", "#14171D" }, new[] { "#A6AEBD", "#4B5464" }, new[] { "#7D869B", "#667085" }, new[] { "#0A0C10", "#DDE1E9" }, new[] { "#8A93A6", "#FEFEFE" },
+            new[] { "#1C1F28", "#FFFFFF" }, new[] { "#15181F", "#FBFBFD" }, new[] { "#252831", "#FFFFFF" }, new[] { "#191D25", "#F2F4F7" }, new[] { "#2E323C", "#FFFFFF" }, new[] { "#1E222B", "#E8EBF0" },
+            new[] { "#7FDCA4", "#157A43" } };
+
+        static string Themed(string text)
+        {
+            if (!Engine.Options.Light) return text;
+            foreach (var c in LightColors) text = text.Replace(c[0], c[1]);
+            return text;
         }
     }
 }

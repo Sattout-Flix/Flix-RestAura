@@ -1,2 +1,5 @@
 obj/
+dist/
 *.exe
+*.part
+.vs/

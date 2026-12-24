@@ -315,7 +315,11 @@ namespace RestAura
 
                 case "bookmarks":
                     File.WriteAllText(Path.Combine(temp, "bookmarks.html"), More.BookmarksHtml(Paths.Expand(it.Get("path"))), Encoding.UTF8);
+                    File.Copy(Paths.Expand(it.Get("path")), Path.Combine(temp, "Bookmarks"), true);
                     return true;
+
+                case "browserset":
+                    return Browsers.Save(it, temp, out note);
 
                 case "task":
                     if (Util.Run("schtasks", "/query /tn \"" + it.Name.Replace("\"", "") + "\" /xml", out output) != 0)
@@ -397,7 +401,7 @@ namespace RestAura
         // ---------- restore ----------
         public static void Restore(string dir, List<Item> items, Vault vault, Action<int, int, string> progress)
         {
-            var chosen = Prioritize(Sorted(items), Options.InstallFirst);
+            var chosen = Prioritize(Sorted(items));
             var pending = chosen.Select(i => i.Key).ToList();
             Resume.Save(dir, pending);
             try { OldProfile = Manifest.Load(dir).Profile; } catch (Exception) { OldProfile = null; }
@@ -462,16 +466,14 @@ namespace RestAura
             return installedDrivers.TryGetValue(it.Name, out have) && Version.TryParse((it.Info ?? "").Split('·').Last().Trim(), out saved) && have >= saved;
         }
 
-        public static List<Item> Prioritize(List<Item> items, string first)
+        public static List<Item> Prioritize(List<Item> items)
         {
-            var mine = (first ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()).Where(s => s.Length > 0).ToList();
-            var usual = new[] { "7-Zip", "WinRAR", "Chrome", "Firefox", "Brave", "Kaspersky", "Steam", "Epic Games" };
-            var all = mine.Concat(usual).ToList();
+            var first = new[] { "7-Zip", "WinRAR", "Chrome", "Firefox", "Brave", "Kaspersky", "Steam", "Epic Games" };
             Func<Item, int> rank = i =>
             {
                 if (i.Section != "programs") return 0;
-                var k = all.FindIndex(a => i.Name.IndexOf(a, StringComparison.OrdinalIgnoreCase) >= 0);
-                return k < 0 ? all.Count : k;
+                var k = Array.FindIndex(first, a => i.Name.IndexOf(a, StringComparison.OrdinalIgnoreCase) >= 0);
+                return k < 0 ? first.Length : k;
             };
             // OrderBy is stable, so everything keeps its section order.
             return items.OrderBy(i => Array.IndexOf(Order, i.Section)).ThenBy(i => i.Get("tag") == null ? 1 : 0).ThenBy(rank).ToList();
@@ -704,7 +706,11 @@ namespace RestAura
                 case "npm":
                     return More.Packages(it, out note);
 
+                case "browserset":
+                    return Browsers.Restore(it, saved, out note);
+
                 case "bookmarks":
+                    if (Browsers.PutBookmarks(it, saved)) { note = "رجعت، بتبين لما تفتحه"; return true; }
                     var docs = Paths.Map()["DOCUMENTS"];
                     Directory.CreateDirectory(docs);
                     var html = Path.Combine(docs, "RestAura-" + Util.Safe(it.Name) + ".html");

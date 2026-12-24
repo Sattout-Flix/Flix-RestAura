@@ -1,0 +1,16 @@
+{
+ "1.1.0": {
+  "ar": [
+   ["trash", "حذف من الجذور", "اضغط سلة المهملات بجانب أي برنامج أو لعبة: يعمل برنامج الإزالة الأصلي، ثم تظهر البقايا لتختار ما يُمسح منها."],
+   ["shield", "صفحة تنظيف", "تفحص الكاش والملفات المؤقتة وتعرض حجمها، ولا يُمسح شيء قبل أن تختار."],
+   ["browser", "إعدادات المتصفحات", "المفضلة والإعدادات وأذونات المواقع من Brave وChrome وEdge وغيرها، وكل واحدة منها باختيارك."],
+   ["offline", "تثبيت وتحديث", "ملف تثبيت للبرنامج، وتحديثات تظهر داخله."]
+  ],
+  "en": [
+   ["trash", "Remove things completely", "Press the bin beside any program or game: its own uninstaller runs, then you choose which leftovers to delete."],
+   ["shield", "A cleaning page", "It finds caches and temporary files and shows how big they are. Nothing is deleted before you choose."],
+   ["browser", "Browser settings", "Bookmarks, settings and site permissions from Brave, Chrome, Edge and others, each one your choice."],
+   ["offline", "Setup and updates", "A setup file for the program, and updates that show up inside it."]
+  ]
+ }
+}

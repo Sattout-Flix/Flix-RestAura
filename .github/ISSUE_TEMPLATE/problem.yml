@@ -1,0 +1,22 @@
+name: Something doesn't work / شيء لا يعمل
+description: Tell what happened / أخبرنا بما حدث
+body:
+  - type: textarea
+    attributes:
+      label: What happened? / ماذا حدث؟
+      description: What you did, what you expected, and what came instead. A picture helps. / ماذا فعلت، وماذا توقعت، وماذا ظهر. الصورة تساعد.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: RestAura version / نسخة RestAura
+      description: At the bottom of its window / مكتوبة في أسفل نافذة البرنامج
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Windows version / نسخة ويندوز
+      description: Win + R, then winver
+      placeholder: Windows 11 25H2, 26200.1234
+    validations:
+      required: true

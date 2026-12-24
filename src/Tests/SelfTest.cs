@@ -157,8 +157,8 @@ namespace RestAura
             var reg = "\"a\"=\"C:\\\\Users\\\\Old\\\\x\"\n\"b\"=\"C:\\\\Users\\\\Older\\\\y\"";
             var moved = Engine.RewriteProfile(reg, @"C:\Users\Old", @"C:\Users\New");
             check("profile path rewritten", moved.Contains(@"C:\\Users\\New\\x") && moved.Contains(@"C:\\Users\\Older\\y"));
-            var order = Engine.Prioritize(new List<Item> { new Item("programs", "winget", "Zed", ""), new Item("programs", "winget", "Steam", ""), new Item("programs", "winget", "Mine", ""), new Item("drivers", "driver", "D", "") }, "Mine");
-            check("install order", string.Join(",", order.Select(i => i.Name)) == "D,Mine,Steam,Zed");
+            var order = Engine.Prioritize(new List<Item> { new Item("programs", "winget", "Zed", ""), new Item("programs", "winget", "Steam", ""), new Item("programs", "winget", "Mine", ""), new Item("drivers", "driver", "D", "") });
+            check("install order", string.Join(",", order.Select(i => i.Name)) == "D,Steam,Zed,Mine");
             check("package names checked", More.SafePackage("ms-python.python") && More.SafePackage("@angular/cli") && More.SafePackage("six==1.16.0") && !More.SafePackage("a & calc") && !More.SafePackage("-r"));
             var marks = Path.Combine(work, "Bookmarks");
             File.WriteAllText(marks, "{\"roots\":{\"bar\":{\"name\":\"Bar\",\"children\":[{\"name\":\"<x>\",\"url\":\"https://example.com/?a=1&b=2\"}]}}}");
@@ -170,6 +170,37 @@ namespace RestAura
             var added = Steam.AddLibrary(vdf, @"D:\Games");
             check("steam library added", added != null && added.Contains("\t\"1\"") && added.Contains(@"D:\\Games") && added.TrimEnd().EndsWith("}"));
             check("steam library not added twice", Steam.AddLibrary(added, @"D:\Games") == null);
+
+            // settings: a newer version's words stay, and a damaged file costs nothing
+            var prefs = Path.Combine(Paths.TestRoot, @"RestAura\prefs.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(prefs));
+            File.WriteAllText(prefs, "{\"Light\":true,\"Excludes\":\"*.iso\",\"FromLater\":{\"a\":[1,2]}}");
+            var mine = Prefs.Load();
+            mine.Accent = 3;
+            mine.Save();
+            var text = File.ReadAllText(prefs);
+            check("settings keep what they don't know", text.Contains("\"FromLater\":{\"a\":[1,2]}") && Prefs.Load().Light && Prefs.Load().Excludes == "*.iso" && Prefs.Load().Accent == 3 && Prefs.Load().Updates);
+            var kept = Prefs.Keep();
+            File.WriteAllText(prefs, "{\"Light\":tr");
+            check("damaged settings come back", Prefs.Load().Light && Prefs.Load().Excludes == "*.iso" && File.Exists(Path.Combine(Path.GetDirectoryName(prefs), "prefs.damaged.json")));
+            Prefs.PutBack(kept);
+            check("settings put back as they were", File.ReadAllText(prefs) == text);
+            check("newer versions", Updates.Newer("1.10.0", "1.9.9") && !Updates.Newer("1.1.0", "1.1.0") && !Updates.Newer("../x", "1.1.0"));
+            string exe, rest;
+            check("uninstall command read", Wipe.Split("\"C:\\a b\\un.exe\" /S", out exe, out rest) && exe == @"C:\a b\un.exe" && rest == "/S" && Wipe.Split("MsiExec.exe /I{12}", out exe, out rest) && rest == "/X{12}");
+            var home = Paths.Map()["LOCALAPPDATA"];
+            check("main folders are guarded", new[] { @"C:\", @"C:\Windows\System32\x", @"C:\Program Files", @"C:\Users", home, "relative", "" }.All(Wipe.Guarded) && !Wipe.Guarded(Path.Combine(home, "Some Game")));
+            foreach (var d in new[] { @"Zorbla", @"Acme\Zorbla", @"Acme\Other", @"ZorblaPlus" }) { Directory.CreateDirectory(Path.Combine(home, d)); File.WriteAllText(Path.Combine(home, d, "x"), "x"); }
+            var left = Wipe.Leftovers("Acme Zorbla 2.1.0", "Acme Inc.", null, new List<string> { "Acme Other" }, new List<string>());
+            check("leftovers are its own", left.Count == 2 && left.All(l => l.Path.EndsWith("Zorbla")) && Wipe.Clean(left).Count == 0 && Directory.Exists(Path.Combine(home, @"Acme\Other")) && !Directory.Exists(Path.Combine(home, "Zorbla")));
+            var temp = Path.Combine(Paths.TestRoot, "TEMP");
+            Directory.CreateDirectory(temp);
+            foreach (var f in new[] { "old.tmp", "new.tmp" }) File.WriteAllText(Path.Combine(temp, f), "x");
+            File.SetCreationTimeUtc(Path.Combine(temp, "old.tmp"), DateTime.UtcNow.AddDays(-5));
+            File.SetLastWriteTimeUtc(Path.Combine(temp, "old.tmp"), DateTime.UtcNow.AddDays(-5));
+            int stayed;
+            Cleaner.Clean(Cleaner.Look(s => { }), s => { }, out stayed, new List<string>());
+            check("only old temporary files go", !File.Exists(Path.Combine(temp, "old.tmp")) && File.Exists(Path.Combine(temp, "new.tmp")));
             File.WriteAllText(Path.Combine(work, "report.txt"), report.ToString(), Encoding.UTF8);
             return 0;
         }

@@ -20,7 +20,7 @@ namespace RestAura
             foreach (var e in entries)
             {
                 var child = rel.Length == 0 ? e.Name : rel + "\\" + e.Name;
-                var box = new CheckBox { Content = e.Name, IsChecked = parentOn && !unticked.Contains(child), Foreground = Brush("#F3F4F6"), Margin = new Thickness(2) };
+                var box = new CheckBox { Content = e.Name, IsChecked = parentOn && !unticked.Contains(child), Foreground = Brush("#F4F6FA"), Margin = new Thickness(2) };
                 var node = new TreeViewItem { Header = box };
                 var info = new Node { Rel = child, Box = box, IsDir = e is DirectoryInfo };
                 nodes.Add(info);
@@ -47,12 +47,17 @@ namespace RestAura
             var root = Paths.Expand(item.Get("path"));
             var unticked = new HashSet<string>((item.Get("skip") ?? "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
             var nodes = new List<Node>();
-            var tree = new TreeView { Background = Brush("#171B24"), BorderThickness = new Thickness(0), Margin = new Thickness(14) };
+            var tree = new TreeView { Background = Brush("#14171F"), BorderThickness = new Thickness(0), Margin = new Thickness(14) };
             Fill(tree.Items, root, "", nodes, unticked, true);
-            var ok = new Button { Content = "تمام", Style = (Style)win.Resources["Primary"], Margin = new Thickness(14) };
+            var ok = new Button { Content = T("تمام"), Style = (Style)win.Resources["Primary"] };
+            var open = new Button { Content = T("افتح المجلد"), ToolTip = T("بيفتح بمستكشف ويندوز"), Margin = new Thickness(0, 0, 10, 0) };
+            open.Click += (s, e) => Util.Open(root);
+            var foot = new DockPanel { Margin = new Thickness(14) };
+            DockPanel.SetDock(open, Dock.Left);
+            foot.Children.Add(open); foot.Children.Add(ok);
             var dock = new DockPanel();
-            DockPanel.SetDock(ok, Dock.Bottom);
-            dock.Children.Add(ok); dock.Children.Add(tree);
+            DockPanel.SetDock(foot, Dock.Bottom);
+            dock.Children.Add(foot); dock.Children.Add(tree);
             var box = Dialog("شيل الصح عن اللي ما بدك ياه: " + item.Name, 620, 640, dock);
             ok.Click += (s, e) => box.DialogResult = true;
             if (box.ShowDialog() != true) return;
@@ -85,7 +90,7 @@ namespace RestAura
                 };
                 search.TextChanged += (s, e) => show();
                 show();
-                var ok = new Button { Content = "طالع المحدد على مجلد", Style = (Style)win.Resources["Primary"], Margin = new Thickness(14) };
+                var ok = new Button { Content = T("طالع المحدد على مجلد"), Style = (Style)win.Resources["Primary"], Margin = new Thickness(14) };
                 var dock = new DockPanel();
                 DockPanel.SetDock(search, Dock.Top); DockPanel.SetDock(ok, Dock.Bottom);
                 dock.Children.Add(search); dock.Children.Add(ok); dock.Children.Add(list);

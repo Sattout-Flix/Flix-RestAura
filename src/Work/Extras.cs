@@ -22,7 +22,6 @@ namespace RestAura
         public bool Offline { get; set; }         // install from the saved installers
         public bool Parallel { get; set; }        // several winget installs at once
         public bool RestorePoint { get; set; }
-        public string InstallFirst { get; set; }  // program names, separated by ;
         public bool Compress { get; set; }
         public string Excludes { get; set; }      // file name patterns, separated by ;
         public string SecondCopy { get; set; }    // folder that gets a copy of each backup
@@ -30,34 +29,82 @@ namespace RestAura
         public bool Light { get; set; }
         public bool SeenGuide { get; set; }
         public int Accent { get; set; }
-        public int Font { get; set; }
+        public string FontName { get; set; }      // empty: the program's own font
+        public string OwnAccent { get; set; }     // #RRGGBB, when Accent is the last one
+        public string Language { get; set; }      // ar, en, or empty until it is chosen
         public Dictionary<string, string> Notes { get; set; }
         public List<string> Essential { get; set; }
         public List<string> Tiles { get; set; }
+        public List<string> Removed { get; set; }  // keys of what was taken out of the lists
         public string Verified { get; set; }
         public Dictionary<string, List<string>> Sets { get; set; }
         public bool SameVersion { get; set; }
         public bool RestartAfter { get; set; }
-        public string PhoneTopic { get; set; }
         public double Zoom { get; set; }
         public List<string> Selection { get; set; }  // last backed up item keys
         public string LastBackup { get; set; }
+        public bool Updates { get; set; }         // look for new versions
+        public string SeenVersion { get; set; }   // whose news were shown
 
-        public Prefs() { Setups = new Dictionary<string, string>(); Folders = new List<string>(); Selection = new List<string>(); Sets = new Dictionary<string, List<string>>(); PhoneTopic = ""; Notes = new Dictionary<string, string>(); Essential = new List<string>(); Tiles = new List<string> { "games" }; Excludes = ""; InstallFirst = ""; SecondCopy = ""; }
+        public Prefs() { Updates = true; Setups = new Dictionary<string, string>(); Folders = new List<string>(); Selection = new List<string>(); Sets = new Dictionary<string, List<string>>(); Notes = new Dictionary<string, string>(); Essential = new List<string>(); Removed = new List<string>(); Tiles = new List<string> { "games" }; Excludes = ""; SecondCopy = ""; }
 
-        static string FilePath
+        static string Folder { get { return Path.Combine(Paths.TestRoot ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RestAura"); } }
+        static string FilePath { get { return Path.Combine(Folder, "prefs.json"); } }
+        static string Before { get { return FilePath + ".bak"; } }    // as it was one save ago
+
+        static Prefs Read(string file)
         {
-            get { return Path.Combine(Paths.TestRoot ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"RestAura\prefs.json"); }
+            try { return new JavaScriptSerializer().Deserialize<Prefs>(File.ReadAllText(file, Encoding.UTF8)); }
+            catch (Exception) { return null; }
         }
+
+        // A damaged file must not cost anyone their settings: it is set aside, and the one before it is used.
         public static Prefs Load()
         {
-            try { return new JavaScriptSerializer().Deserialize<Prefs>(File.ReadAllText(FilePath, Encoding.UTF8)) ?? new Prefs(); }
-            catch (Exception) { return new Prefs(); }
+            if (!File.Exists(FilePath)) return Read(Before) ?? new Prefs();
+            var mine = Read(FilePath);
+            if (mine != null) return mine;
+            try { File.Copy(FilePath, Path.Combine(Folder, "prefs.damaged.json"), true); } catch (Exception) { }
+            return Read(Before) ?? new Prefs();
         }
+
         public void Save()
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
-            File.WriteAllText(FilePath, new JavaScriptSerializer().Serialize(this), Encoding.UTF8);
+            Directory.CreateDirectory(Folder);
+            var js = new JavaScriptSerializer();
+            var all = js.Deserialize<Dictionary<string, object>>(js.Serialize(this));
+            var whole = false;
+            // What another version of RestAura wrote and this one doesn't know stays in the file.
+            try
+            {
+                var there = js.Deserialize<Dictionary<string, object>>(File.ReadAllText(FilePath, Encoding.UTF8));
+                whole = there != null;
+                foreach (var k in there ?? new Dictionary<string, object>()) if (!all.ContainsKey(k.Key)) all[k.Key] = k.Value;
+            }
+            catch (Exception) { }
+            // Written beside the old one first, so a power cut leaves one of the two whole.
+            var fresh = FilePath + ".new";
+            File.WriteAllText(fresh, js.Serialize(all), Encoding.UTF8);
+            if (File.Exists(FilePath)) File.Replace(fresh, FilePath, whole ? Before : null);
+            else File.Move(fresh, FilePath);
+        }
+
+        // Before each update. The last five stay. Null when there is nothing to keep yet.
+        public static string Keep()
+        {
+            if (!File.Exists(FilePath)) return null;
+            var all = Path.Combine(Folder, "backup");
+            var to = Path.Combine(all, DateTime.Now.ToString("yyyy-MM-dd HH-mm-ss"));
+            Directory.CreateDirectory(to);
+            foreach (var f in Directory.GetFiles(Folder, "prefs*")) File.Copy(f, Path.Combine(to, Path.GetFileName(f)), true);
+            foreach (var old in Directory.GetDirectories(all).OrderByDescending(d => d).Skip(5)) try { Directory.Delete(old, true); } catch (Exception) { }
+            return to;
+        }
+
+        public static void PutBack(string kept)
+        {
+            if (kept == null) return;
+            foreach (var f in Directory.GetFiles(kept)) File.Copy(f, Path.Combine(Folder, Path.GetFileName(f)), true);
         }
 
         public static Item CustomFolder(string path)
@@ -76,9 +123,9 @@ namespace RestAura
         const string Task = "RestAuraResume";
         static string StateFile(string dir) { return Path.Combine(dir, "restore-state.json"); }
 
-        static string InstalledExe
+        public static string InstalledExe
         {
-            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"RestAura\RestAura.exe"); }
+            get { return Path.Combine(Updates.InstalledIn() ?? Installer.Usual, "RestAura.exe"); }
         }
 
         public static List<string> Load(string dir)
@@ -289,7 +336,7 @@ namespace RestAura
                 new[] { "windows", "إعدادات ويندوز" }, new[] { "appsettings", "إعدادات البرامج" }, new[] { "saves", "سيفات الألعاب" },
                 new[] { "files", "ملفاتي" }, new[] { "wifi", "الواي فاي" }, new[] { "browser", "المتصفح" }, new[] { "more", "أشياء تانية" }, new[] { "accounts", "حساباتك" } };
             var h = new StringBuilder();
-            h.Append("<!DOCTYPE html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>RestAura</title>");
+            h.Append("<!DOCTYPE html><html lang=\"" + Lang.Code + "\" dir=\"" + (Lang.English ? "ltr" : "rtl") + "\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>RestAura</title>");
             h.Append("<style>body{background:#0b0e13;color:#f3f4f6;font-family:Segoe UI,sans-serif;margin:0 auto;max-width:720px;padding:16px}h1{color:#ff8a1f}" +
                      "details{background:#171b24;border:1px solid #262b36;border-radius:14px;padding:12px 16px;margin:10px 0}summary{font-weight:700;cursor:pointer}" +
                      "li{margin:8px 0;word-break:break-word}small{color:#8b93a3;display:block}a{color:#ffb066}</style></head><body><h1>RestAura</h1>");
@@ -298,14 +345,14 @@ namespace RestAura
             {
                 var list = m.Items.Where(i => i.Section == t[0]).OrderBy(i => i.Name).ToList();
                 if (list.Count == 0) continue;
-                h.Append("<details><summary>" + t[1] + " (" + list.Count + ")</summary><ul>");
+                h.Append("<details><summary>" + Lang.T(t[1]) + " (" + list.Count + ")</summary><ul>");
                 foreach (var i in list)
                 {
-                    h.Append("<li><bdi>" + E(i.Name) + "</bdi>");
+                    h.Append("<li><bdi>" + E(i.ShowName) + "</bdi>");
                     if (i.Get("ok") == "0") h.Append(" ✗");
                     var url = i.Get("url");
-                    if (IsWeb(url)) h.Append(" · <a href=\"" + E(url) + "\">الموقع</a>");
-                    h.Append("<small><bdi>" + E(i.Info) + "</bdi></small></li>");
+                    if (IsWeb(url)) h.Append(" · <a href=\"" + E(url) + "\">" + Lang.T("الموقع") + "</a>");
+                    h.Append("<small><bdi>" + E(i.ShowInfo) + "</bdi></small></li>");
                 }
                 h.Append("</ul></details>");
             }
@@ -315,11 +362,11 @@ namespace RestAura
 
         public static void WriteRestore(string dir, List<Item> done)
         {
-            var h = new StringBuilder("<!DOCTYPE html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\"><title>RestAura</title><style>body{background:#0b0e13;color:#f3f4f6;font-family:Segoe UI;max-width:760px;margin:auto;padding:16px}td{padding:6px 10px;border-bottom:1px solid #262b36}</style></head><body>");
+            var h = new StringBuilder("<!DOCTYPE html><html lang=\"" + Lang.Code + "\" dir=\"" + (Lang.English ? "ltr" : "rtl") + "\"><head><meta charset=\"utf-8\"><title>RestAura</title><style>body{background:#0b0e13;color:#f3f4f6;font-family:Segoe UI;max-width:760px;margin:auto;padding:16px}td{padding:6px 10px;border-bottom:1px solid #262b36}</style></head><body>");
             var ok = done.Count(i => i.Status.StartsWith("✓"));
-            h.Append("<h1>تقرير الإرجاع</h1><p>رجع " + ok + " من " + done.Count + "</p><table>");
+            h.Append("<h1>" + Lang.T("تقرير الإرجاع") + "</h1><p>" + Lang.T("رجع " + ok + " من " + done.Count) + "</p><table>");
             foreach (var i in done.OrderBy(i => i.Status.StartsWith("✓")))
-                h.Append("<tr><td><bdi>" + E(i.Name) + "</bdi></td><td>" + E(i.Status.Length > 0 ? i.Status : "ما انعمل") + "</td></tr>");
+                h.Append("<tr><td><bdi>" + E(i.ShowName) + "</bdi></td><td>" + E(i.Status.Length > 0 ? i.ShowStatus : Lang.T("ما انعمل")) + "</td></tr>");
             h.Append("</table></body></html>");
             try { File.WriteAllText(Path.Combine(dir, "restore-report.html"), h.ToString(), Encoding.UTF8); }
             catch (Exception) { }

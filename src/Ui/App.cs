@@ -18,7 +18,7 @@ using WinForms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("RestAura")]
 [assembly: AssemblyProduct("RestAura")]
-[assembly: AssemblyVersion("4.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace RestAura
@@ -32,20 +32,21 @@ namespace RestAura
     public partial class App
     {
         static readonly Section[] Sections = {
-            new Section("programs", "البرامج", "\uE71D", "«تنصيب تلقائي» بينزل وبيتنصّب لحاله. «تنصيب يدوي» بينحفظ اسمه، وبعد الفورمات بتدوّر عليه بكبسة."),
-            new Section("games", "الألعاب", "\uE7FC", "بتنحفظ القائمة بس، وبعد الفورمات بتنزل من جديد عن طريق Steam وEpic. سجّل دخول فيهم قبل ما ترجّعها."),
-            new Section("drivers", "التعريفات", "\uE950", "تعريفات الشركات المنصّبة على جهازك. بترجع بدون نت."),
-            new Section("windows", "إعدادات ويندوز", "\uE713", "الثيم، شريط المهام، الماوس، الكيبورد، الخلفية وخطة الطاقة. بدها إعادة تشغيل بعد الإرجاع."),
-            new Section("appsettings", "إعدادات البرامج", "\uE9E9", "سكّر البرامج قبل النسخ والإرجاع، لأن الملفات المفتوحة ما بتنتسخ. الكاش ما بينحفظ."),
-            new Section("saves", "سيفات الألعاب", "\uE74E", "الأماكن المعروفة للسيفات. إذا لعبة بتحفظ جوّا مجلدها، شغّل الحفظ السحابي فيها."),
-            new Section("files", "ملفاتي", "\uE8B7", "مجلداتك الشخصية. عند الإرجاع ما بينكتب فوق ملف أحدث من النسخة."),
-            new Section("wifi", "الواي فاي", "\uE701", "تنبيه: كلمات سر الشبكات بتنكتب بملفات النسخة بشكل مقروء، فخلّي النسخة بمكان آمن."),
-            new Section("browser", "المتصفح", "\uE774", "المفضلة بتنحفظ كملف، والإضافات كقائمة بروابط صفحاتها."),
-            new Section("more", "أشياء تانية", "\uE712", "أدوات البرمجة، المهام المجدولة، إعدادات الأجهزة، والبرامج الافتراضية."),
-            new Section("accounts", "حساباتك", "\uE77B", "تسجيل الدخول ما بينتقل بين ويندوز وويندوز لأنه مشفّر. هاي قائمة بالأشياء اللي بدها دخول. شغّل المزامنة قبل الفورمات.") };
+            new Section("programs", "البرامج", "programs", "«تنصيب تلقائي» بينزل وبيتنصّب لحاله. «تنصيب يدوي» بينحفظ اسمه، وبعد الفورمات بتدوّر عليه بكبسة."),
+            new Section("games", "الألعاب", "games", "بتنحفظ القائمة بس، وبعد الفورمات بتنزل من جديد عن طريق Steam وEpic. سجّل دخول فيهم قبل ما ترجّعها."),
+            new Section("drivers", "التعريفات", "drivers", "تعريفات الشركات المنصّبة على جهازك. بترجع بدون نت."),
+            new Section("windows", "إعدادات ويندوز", "windows", "الثيم، شريط المهام، الماوس، الكيبورد، الخلفية وخطة الطاقة. بدها إعادة تشغيل بعد الإرجاع."),
+            new Section("appsettings", "إعدادات البرامج", "appsettings", "سكّر البرامج قبل النسخ والإرجاع، لأن الملفات المفتوحة ما بتنتسخ. الكاش ما بينحفظ."),
+            new Section("saves", "سيفات الألعاب", "saves", "الأماكن المعروفة للسيفات. إذا لعبة بتحفظ جوّا مجلدها، شغّل الحفظ السحابي فيها."),
+            new Section("files", "ملفاتي", "files", "مجلداتك الشخصية. عند الإرجاع ما بينكتب فوق ملف أحدث من النسخة."),
+            new Section("wifi", "الواي فاي", "wifi", "تنبيه: كلمات سر الشبكات بتنكتب بملفات النسخة بشكل مقروء، فخلّي النسخة بمكان آمن."),
+            new Section("browser", "المتصفح", "browser", "اختار شو بدك من كل متصفح: المفضلة، الإعدادات، أذونات المواقع، والإضافات. كلمات السر ما بتنحفظ."),
+            new Section("more", "أشياء تانية", "more", "أدوات البرمجة، المهام المجدولة، إعدادات الأجهزة، والبرامج الافتراضية."),
+            new Section("accounts", "حساباتك", "accounts", "تسجيل الدخول ما بينتقل بين ويندوز وويندوز لأنه مشفّر. هاي قائمة بالأشياء اللي بدها دخول. شغّل المزامنة قبل الفورمات.") };
 
         Window win;
         List<Item> items = new List<Item>();
+        List<Item> gone = new List<Item>();   // taken out of the lists by the user
         string restoreDir;          // null = backup mode
         string section = "home";
         bool busy;
@@ -71,8 +72,11 @@ namespace RestAura
                 var part = Array.IndexOf(args, "--partsize");
                 if (part > 0 && Paths.TestRoot != null) Safety.PartLimit = long.Parse(args[part + 1]) << 10;
                 if (args.Length > 0 && args[0] == "--auto") return AutoBackup();
+                if (IsSetup(args)) return RunSetup(args);
+                if (args.Contains("--releases") && Paths.TestRoot != null) Updates.From = After(args, "--releases");
                 LoadOptions();
                 if (args.Contains("--light")) Engine.Options.Light = true;
+                if (args.Contains("--en") || args.Contains("--ar")) { Lang.English = args.Contains("--en"); Engine.Options.Language = Lang.Code; }
                 var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
                 var self = new App();
                 self.Build();
@@ -87,11 +91,14 @@ namespace RestAura
                     self.win.ShowActivated = false; self.win.ShowInTaskbar = false;
                     Snapshots(app);
                 }
-                self.win.Loaded += (s, e) =>
+                // Not Loaded: that comes before the window is on screen, and the guide would open over nothing.
+                self.win.ContentRendered += (s, e) =>
                 {
+                    Updates.Running();
+                    self.WatchUpdates();
                     if (self.resumeDir != null) self.ContinueRestore();
                     else if (File.Exists(Path.Combine(here, Manifest.FileName))) self.LoadBackup(here);
-                    else { self.Guide(); self.Scan(); }
+                    else { self.News(); self.Guide(); self.Scan(); }
                 };
                 app.Run(self.win);
                 return 0;
@@ -106,23 +113,35 @@ namespace RestAura
         void Build()
         {
             using (var s = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("UI.xaml"), System.Text.Encoding.UTF8))
-                win = (Window)XamlReader.Parse(Themed(s.ReadToEnd()));
+                win = (Window)XamlReader.Parse(Lang.Xaml(Themed(s.ReadToEnd()))
+                    .Replace("__FLOW__", Lang.Direction).Replace("__BACK__", Lang.English ? "RightToLeft" : "LeftToRight").Replace("__SIDE__", "Left"));
+            win.Resources["SwatchLine"] = Brush("#F4F6FA");
+            ApplyAccent();
+            ring = null;
+            toolButtons.Clear();
+            swatches.Clear();
 
             win.MinHeight = Math.Min(win.MinHeight, SystemParameters.WorkArea.Height);
             win.Height = Math.Min(win.Height, SystemParameters.WorkArea.Height);
             win.Width = Math.Min(win.Width, SystemParameters.WorkArea.Width);
             var nav = Find<StackPanel>("Nav");
-            AddNav(nav, "home", "الرئيسية", "\uE80F", true);
-            NavGroup(nav, "المحتوى");
-            foreach (var s in Sections) AddNav(nav, s.Key, s.Title, s.Icon, false);
-            NavGroup(nav, "البرنامج");
-            AddNav(nav, "tools", "أدوات", "\uE90F", false);
-            AddNav(nav, "options", "الإعدادات", "\uE713", false);
+            AddNav(nav, "home", "الرئيسية", true);
+            foreach (var s in Sections) AddNav(nav, s.Key, s.Title, false);
+            AddNav(nav, "clean", "تنظيف", false);
+            AddNav(nav, "tools", "أدوات", false);
+            AddNav(nav, "options", "الإعدادات", false);
+            AddNav(nav, "about", "حول", false);
+            Find<TextBlock>("Version").Text = VersionText;
+            Find<Image>("FlixLogo").Source = Asset("flix.png");
+            Find<Button>("BtnFlix").Click += (s, e) => Navigate("about");
             BuildPages();
-            Find<Button>("Sort").Click += (s, e) =>
+            DrawUpdate();
+            var sort = Find<ComboBox>("Sort");
+            foreach (var name in new[] { "الترتيب العادي", "حسب الاسم", "حسب الحجم", "حسب النوع", "حسب القرص" }) sort.Items.Add(T(name));
+            sort.SelectedIndex = sortMode;
+            sort.SelectionChanged += (s, e) =>
             {
-                sortMode = (sortMode + 1) % 4;
-                Find<Button>("Sort").Content = new[] { "ترتيب: عادي", "ترتيب: بالاسم", "ترتيب: بالحجم", "ترتيب: بالنوع" }[sortMode];
+                sortMode = sort.SelectedIndex;
                 SortView(sortMode);
             };
 
@@ -135,10 +154,10 @@ namespace RestAura
             Find<Button>("BtnPause").Click += (s, e) =>
             {
                 Safety.Paused = !Safety.Paused;
-                Find<Button>("BtnPause").Content = Safety.Paused ? "كمّل" : "إيقاف مؤقت";
-                if (Safety.Paused) Find<TextBlock>("Log").Text = "بيوقف بعد العنصر الحالي...";
+                Find<Button>("BtnPause").Content = T(Safety.Paused ? "كمّل" : "إيقاف مؤقت");
+                if (Safety.Paused) Status("بيوقف بعد العنصر الحالي...");
             };
-            Find<Button>("BtnStop").Click += (s, e) => { Safety.Paused = false; Util.Stop(); Find<TextBlock>("Log").Text = "عم وقّف..."; };
+            Find<Button>("BtnStop").Click += (s, e) => { Safety.Paused = false; Util.Stop(); Status("عم وقّف..."); };
             Find<Button>("BtnAll").Click += (s, e) => SelectShown(true);
             Find<Button>("BtnNone").Click += (s, e) => SelectShown(false);
             Find<TextBox>("Search").TextChanged += (s, e) =>
@@ -162,6 +181,9 @@ namespace RestAura
                 var item = element == null ? null : element.DataContext as Item;
                 if (item != null) Details(item);
             };
+            var picks = Find<Popup>("PickMenu");
+            Find<Button>("BtnPick").Click += (s, e) => picks.IsOpen = true;
+            picks.Child.AddHandler(ButtonBase.ClickEvent, (RoutedEventHandler)((s, e) => picks.IsOpen = false));
             Find<Button>("BtnEssential").Click += (s, e) => SelectEssential();
             Find<Button>("BtnAuto").Click += (s, e) => { showAuto = !showAuto; Refresh(); };
             Find<Button>("BtnView").Click += (s, e) =>
@@ -170,7 +192,7 @@ namespace RestAura
                 SaveOptions();
                 Refresh();
             };
-            ApplyAccent();
+            Find<Button>("BtnBack").Click += (s, e) => BringBack();
             ApplyZoom();
             ApplyFont();
             RoundCorners();
@@ -184,25 +206,59 @@ namespace RestAura
                 else if (q.Length == 0 && section == "search") { Navigate("home"); return; }
                 Refresh();
             };
+            var self = win;
             win.Closing += (s, e) =>
             {
-                if (!busy) return;
+                if (!busy || self != win || ending) return;
                 if (!Ask("العملية لسا شغالة. بدك توقّفها وتسكّر؟")) e.Cancel = true;
                 else Util.Stop();
             };
             Refresh();
         }
 
-        void AddNav(StackPanel nav, string key, string title, string icon, bool check)
+        // Draws the window again, in the language and the theme that were just chosen, and stays where it was.
+        bool drawAgain;
+        void Rebuild()
+        {
+            if (busy) { drawAgain = true; return; }
+            drawAgain = false;
+            var old = win;
+            var page = section == "search" ? "home" : section;
+            var installers = Find<CheckBox>("WithInstallers").IsChecked;
+            var locked = Find<CheckBox>("WithLock").IsChecked;
+            var scrolled = optionsPage.VerticalOffset;
+            section = "home";
+            view = null;
+            Build();
+            win.WindowStartupLocation = WindowStartupLocation.Manual;
+            var at = old.WindowState == WindowState.Normal ? new Rect(old.Left, old.Top, old.ActualWidth, old.ActualHeight) : old.RestoreBounds;
+            win.Left = at.Left; win.Top = at.Top; win.Width = at.Width; win.Height = at.Height;
+            win.ShowInTaskbar = old.ShowInTaskbar;
+            win.ShowActivated = old.ShowActivated;
+            if (old.WindowState == WindowState.Maximized) win.WindowState = WindowState.Maximized;
+            Find<CheckBox>("WithInstallers").IsChecked = installers;
+            Find<CheckBox>("WithLock").IsChecked = locked;
+            Status(said);
+            Navigate(page);
+            Application.Current.MainWindow = win;
+            win.Show();
+            optionsPage.ScrollToVerticalOffset(scrolled);
+            old.Close();
+        }
+
+        void AddNav(StackPanel nav, string key, string title, bool check)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal };
-            row.Children.Add(new TextBlock { Text = icon, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 16, Width = 30,
-                VerticalAlignment = VerticalAlignment.Center, Foreground = Brush("#A3AAB8") });
-            if (check) ((TextBlock)row.Children[0]).SetResourceReference(TextBlock.ForegroundProperty, "Accent");
-            row.Children.Add(new TextBlock { Text = title });
+            var icon = Lines.Draw(key, 20);
+            icon.Margin = new Thickness(0, 0, 12, 0);
+            row.Children.Add(icon);
+            row.Children.Add(new TextBlock { Text = T(title), VerticalAlignment = VerticalAlignment.Center });
             var rb = new RadioButton { Content = row, Style = (Style)win.Resources["Nav"], IsChecked = check, Tag = key, GroupName = "nav" };
-            rb.Checked += (s, e) => { ((TextBlock)row.Children[0]).SetResourceReference(TextBlock.ForegroundProperty, "Accent"); Show(key); };
-            rb.Unchecked += (s, e) => ((TextBlock)row.Children[0]).Foreground = Brush("#A3AAB8");
+            Action off = () => { icon.SetBinding(System.Windows.Shapes.Shape.StrokeProperty, new Binding("Foreground") { Source = rb }); icon.Opacity = 0.8; };
+            Action on = () => { icon.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "Accent"); icon.Opacity = 1; };
+            if (check) on(); else off();
+            rb.Checked += (s, e) => { on(); Show(key); };
+            rb.Unchecked += (s, e) => off();
             nav.Children.Add(rb);
         }
 
@@ -220,7 +276,7 @@ namespace RestAura
             Find<TextBox>("Search").Text = "";
             Find<TextBox>("FindAll").Text = "";
             Refresh();
-            var page = key == "tools" ? (FrameworkElement)toolsPage : key == "options" ? optionsPage
+            var page = key == "tools" ? (FrameworkElement)toolsPage : key == "options" ? optionsPage : key == "about" ? aboutPage : key == "clean" ? cleanPage
                 : key == "home" ? (FrameworkElement)Find<ScrollViewer>("HomePage") : Find<Grid>("ListPage");
             Enter(page);
         }
@@ -230,41 +286,56 @@ namespace RestAura
         {
             var s = section == "search" ? new Section("search", "نتائج البحث", "", "من كل الأقسام. دبل كليك على أي سطر للتفاصيل.")
                 : Sections.FirstOrDefault(x => x.Key == section);
-            var extra = section == "tools" || section == "options";
-            Find<TextBlock>("PageTitle").Text = section == "tools" ? "أدوات" : section == "options" ? "الإعدادات" : s == null ? "الرئيسية" : s.Title;
+            var extra = section == "clean" || section == "tools" || section == "options" || section == "about";
+            Find<TextBlock>("PageTitle").Text = T(section == "clean" ? "تنظيف" : section == "tools" ? "أدوات" : section == "options" ? "الإعدادات" : section == "about" ? "حول" : s == null ? "الرئيسية" : s.Title);
             toolsPage.Visibility = section == "tools" ? Visibility.Visible : Visibility.Collapsed;
+            cleanPage.Visibility = section == "clean" ? Visibility.Visible : Visibility.Collapsed;
+            aboutPage.Visibility = section == "about" ? Visibility.Visible : Visibility.Collapsed;
             optionsPage.Visibility = section == "options" ? Visibility.Visible : Visibility.Collapsed;
             Find<ScrollViewer>("HomePage").Visibility = s == null && !extra ? Visibility.Visible : Visibility.Collapsed;
             Find<Grid>("ListPage").Visibility = s == null ? Visibility.Collapsed : Visibility.Visible;
             if (s == null) { if (!extra) BuildHome(); }
             else
             {
-                Find<TextBlock>("SectionHint").Text = s.Hint;
+                Find<TextBlock>("SectionTitle").Text = T(s.Title);
+                Find<TextBlock>("SectionHint").Text = T(s.Hint);
                 var all = Find<TextBox>("FindAll").Text.Trim();
-                var list = items.Where(i => s.Key == "search" ? i.Name.IndexOf(all, StringComparison.OrdinalIgnoreCase) >= 0 : i.Section == s.Key).ToList();
+                var list = items.Where(i => s.Key == "search" ? i.ShowName.IndexOf(all, StringComparison.OrdinalIgnoreCase) >= 0 : i.Section == s.Key).ToList();
                 foreach (var i in list) SetAction(i);
                 // OrderBy keeps the scan order among equals.
                 list = list.OrderBy(Familiar.Rank).ToList();
                 var tucked = list.Count(Familiar.Hidden);
                 var more = Find<Button>("BtnAuto");
                 more.Visibility = tucked > 0 && s.Key != "search" ? Visibility.Visible : Visibility.Collapsed;
-                more.Content = showAuto ? "خبّي التابعة" : "+" + tucked + " تابعة";
+                more.Content = showAuto ? T("خبّي التابعة") : "+" + tucked + " " + T("تابعة");
+                var back = Find<Button>("BtnBack");
+                var count = gone.Count(i => s.Key == "search" || i.Section == s.Key);
+                back.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                back.Content = T("رجّع المحذوف (" + count + ")");
                 view = new ListCollectionView(list);
                 view.Filter = o =>
                 {
                     var q = Find<TextBox>("Search").Text.Trim();
-                    if (q.Length > 0) return ((Item)o).Name.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0;
+                    if (q.Length > 0) return ((Item)o).ShowName.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0;
                     return showAuto || s.Key == "search" || !Familiar.Hidden((Item)o);
                 };
                 SortView(sortMode);
                 ShowAs(s.Key);
                 Find<ListBox>("List").ItemsSource = view;
             }
-            Find<Button>("BtnGo").Content = restoreDir == null ? "اعمل النسخة" : "رجّع المحدد";
+            Find<Button>("BtnGo").Content = T(restoreDir == null ? "اعمل النسخة" : "رجّع المحدد");
             Find<StackPanel>("LockOption").Visibility = Find<StackPanel>("InstallerOption").Visibility = restoreDir == null ? Visibility.Visible : Visibility.Collapsed;
             Find<Button>("BtnAddFolder").Visibility = section == "files" && restoreDir == null ? Visibility.Visible : Visibility.Collapsed;
             Find<Button>("BtnRetry").Visibility = !busy && items.Any(i => i.Status.StartsWith("✗") && i.Get("ok") != "0") && restoreDir != null ? Visibility.Visible : Visibility.Collapsed;
             UpdateSummary();
+            ShowBar();
+        }
+
+        // What is selected only matters beside the lists. While something runs, its progress shows everywhere.
+        void ShowBar()
+        {
+            var quiet = section == "clean" || section == "tools" || section == "options" || section == "about";
+            Find<Border>("ActionBar").Visibility = quiet && !busy ? Visibility.Collapsed : Visibility.Visible;
         }
 
         void SetAction(Item i)
@@ -279,13 +350,14 @@ namespace RestAura
             else if (i.Kind == "folder" && backup) i.ActionText = "تصفّح";
             else if (i.Kind == "folder" && i.Get("rel") != null) i.ActionText = "ملفات منه";
             else i.ActionText = null;
+            i.ActionText = T(i.ActionText);
         }
         void UpdateSummary()
         {
             var chosen = items.Where(i => i.Selected && i.Section != "accounts").ToList();
             var bytes = chosen.Where(i => i.Section != "games" && i.Size > 0).Sum(i => i.Size);
             if (section == "home") { BuildTiles(); BuildChart(); }
-            Find<TextBlock>("Summary").Text = "محدد " + chosen.Count + " عنصر" + (bytes > 0 ? " · " + Util.Human(bytes) : "");
+            Find<TextBlock>("Summary").Text = T("محدد " + chosen.Count + " عنصر") + (bytes > 0 ? " · " + Util.Human(bytes) : "");
             Find<Button>("BtnGo").IsEnabled = !busy && chosen.Count > 0;
         }
 
@@ -316,6 +388,7 @@ namespace RestAura
             var i = b.DataContext as Item;
             if (i == null) return;
             if ((string)b.Tag == "star") { ToggleStar(i); return; }
+            if ((string)b.Tag == "drop") { AskRemove(i); return; }
             if ((string)b.Tag == "more") { Details(i); return; }
             if (i.Kind == "account")
             {
@@ -356,25 +429,33 @@ namespace RestAura
         {
             busy = on;
             Safety.Paused = false;
-            Find<Button>("BtnPause").Content = "إيقاف مؤقت";
+            Find<Button>("BtnPause").Content = T("إيقاف مؤقت");
             Find<Button>("BtnPause").Visibility = on ? Visibility.Visible : Visibility.Collapsed;
             Find<Button>("BtnStop").Visibility = on ? Visibility.Visible : Visibility.Collapsed;
             Find<ProgressBar>("Progress").Visibility = on ? Visibility.Visible : Visibility.Collapsed;
             foreach (var n in new[] { "BtnModeBackup", "BtnModeRestore", "BtnRescan", "BtnAll", "BtnNone", "BtnUpdate", "BtnVerify",
-                                      "BtnReport", "BtnQuick", "BtnFull", "BtnCustom", "BtnAddFolder", "BtnRetry", "BtnEssential" })
+                                      "BtnReport", "BtnQuick", "BtnFull", "BtnCustom", "BtnAddFolder", "BtnRetry", "BtnEssential", "BtnBack" })
                 Find<Button>(n).IsEnabled = !on;
             Find<CheckBox>("WithInstallers").IsEnabled = !on;
             Find<CheckBox>("WithLock").IsEnabled = !on;
             foreach (var b in toolButtons) b.IsEnabled = !on;
+            ShowBar();
             UpdateSummary();
+        }
+
+        string said = "";   // as it is in the code, so it can be shown again in the other language
+        void Status(string text)
+        {
+            said = text;
+            Find<TextBlock>("Log").Text = T(text);
         }
 
         void Log(string s)
         {
             win.Dispatcher.BeginInvoke((Action)(() =>
             {
-                Find<TextBlock>("Log").Text = s;
-                if (scanning) Find<TextBlock>("OvSub").Text = s;
+                Status(s);
+                if (scanning) Find<TextBlock>("OvSub").Text = T(s);
             }));
         }
         bool scanning;
@@ -392,9 +473,10 @@ namespace RestAura
                     SetBusy(false);
                     scanning = false;
                     HideOverlay();
-                    if (error != null) { Find<TextBlock>("Log").Text = error.Message; Say("⚠ " + error.Message); }
+                    if (error != null) { Status(error.Message); Say("⚠ " + error.Message); }
                     else done();
                     Refresh();
+                    if (drawAgain) Rebuild();
                 }));
             });
             t.IsBackground = true;
@@ -415,10 +497,11 @@ namespace RestAura
             List<Item> found = null;
             Background(() => found = Scanner.ScanAll(Log), () =>
             {
-                items = found;
+                gone = found.Where(i => Options.Removed.Contains(i.Key)).ToList();
+                items = found.Except(gone).ToList();
                 ApplyMarks(items);
                 Watch(items);
-                Find<TextBlock>("Log").Text = "خلص الفحص.";
+                Status("خلص الفحص.");
                 MeasureFolders(items);
             });
         }
@@ -443,26 +526,26 @@ namespace RestAura
         {
             // In the sandbox the Windows picker is skipped: everything goes to one folder there.
             if (Sandbox.Target != null) return Sandbox.Pick(description);
-            var d = new WinForms.FolderBrowserDialog { Description = description, ShowNewFolderButton = true };
+            var d = new WinForms.FolderBrowserDialog { Description = T(description), ShowNewFolderButton = true };
             return d.ShowDialog() == WinForms.DialogResult.OK ? d.SelectedPath : null;
         }
 
         // Returns null when the user closes the box.
         string AskPassword(string title, bool confirm)
         {
-            var panel = new StackPanel { Margin = new Thickness(22), FlowDirection = FlowDirection.RightToLeft };
-            panel.Children.Add(new TextBlock { Text = title, Foreground = Brush("#F3F4F6"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
+            var panel = new StackPanel { Margin = new Thickness(24, 8, 24, 24) };
+            panel.Children.Add(new TextBlock { Text = T(title), Foreground = Brush("#F4F6FA"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
             var first = new PasswordBox { Padding = new Thickness(8, 6, 8, 6), FlowDirection = FlowDirection.LeftToRight };
             var second = new PasswordBox { Padding = new Thickness(8, 6, 8, 6), FlowDirection = FlowDirection.LeftToRight, Margin = new Thickness(0, 8, 0, 0) };
             panel.Children.Add(first);
             if (confirm) panel.Children.Add(second);
-            var ok = new Button { Content = "تمام", IsDefault = true, Style = (Style)win.Resources["Primary"], Margin = new Thickness(0, 14, 0, 0) };
+            var ok = new Button { Content = T("تمام"), IsDefault = true, Style = (Style)win.Resources["Primary"], Margin = new Thickness(0, 14, 0, 0) };
             panel.Children.Add(ok);
             var box = Dialog("كلمة السر", 420, 0, panel);
             ok.Click += (s, e) =>
             {
-                if (first.Password.Length < 4) Message("كلمة السر لازم 4 أحرف على الأقل", "\uE7BA", box, 0, "تمام");
-                else if (confirm && first.Password != second.Password) Message("الكلمتين مو متل بعض", "\uE7BA", box, 0, "تمام");
+                if (first.Password.Length < 4) Message("كلمة السر لازم 4 أحرف على الأقل", "warn", box, 0, "تمام");
+                else if (confirm && first.Password != second.Password) Message("الكلمتين مو متل بعض", "warn", box, 0, "تمام");
                 else box.DialogResult = true;
             };
             first.Loaded += (s, e) => first.Focus();
@@ -498,6 +581,7 @@ namespace RestAura
                 vault = opened;
                 restoreDir = dir;
                 items = m.Items;
+                gone = new List<Item>();
                 Familiar.Mark(items, false);
                 foreach (var i in items)
                 {
@@ -506,7 +590,7 @@ namespace RestAura
                 }
                 ApplyMarks(items);
                 Watch(items);
-                Find<TextBlock>("Log").Text = "نسخة من " + m.Created + " · " + m.Computer + (vault != null ? " · مقفولة" : "");
+                Status("نسخة من " + m.Created + " · " + m.Computer + (vault != null ? " · مقفولة" : ""));
                 Navigate("home");
                 Refresh();
                 return true;
@@ -556,7 +640,7 @@ namespace RestAura
 
         void AttachSetup(Item i)
         {
-            var d = new Microsoft.Win32.OpenFileDialog { Title = "ملف تنصيب " + i.Name, Filter = "ملفات التنصيب|*.exe;*.msi;*.msix;*.msixbundle" };
+            var d = new Microsoft.Win32.OpenFileDialog { Title = T("ملف تنصيب " + i.Name), Filter = T("ملفات التنصيب") + "|*.exe;*.msi;*.msix;*.msixbundle" };
             if (d.ShowDialog(win) != true) return;
             i.Data["setup"] = d.FileName;
             var prefs = Prefs.Load();
@@ -598,7 +682,7 @@ namespace RestAura
                 bar.Value = n;
                 var left = n > 2 ? (int)Math.Ceiling(watch.Elapsed.TotalMinutes / n * (total - n)) : 0;
                 OverlayItem(n, total, name, left);
-                if (name.Length > 0) Find<TextBlock>("Log").Text = (n + 1) + " / " + total + " · " + name + (left > 0 ? " · باقي تقريباً " + left + " دقيقة" : "");
+                if (name.Length > 0) Find<TextBlock>("Log").Text = (n + 1) + " / " + total + " · " + T(name) + (left > 0 ? " · " + T("باقي تقريباً " + left + " دقيقة") : "");
             }));
         }
 
@@ -626,7 +710,7 @@ namespace RestAura
             Background(() => problems = Engine.Verify(dir, v, progress), () =>
             {
                 if (problems.Count == 0) { Options.Verified = dir; SaveOptions(); }
-                Find<TextBlock>("Log").Text = "خلص فحص النسخة.";
+                Status("خلص فحص النسخة.");
                 Say(problems.Count == 0 ? "✓ النسخة سليمة." : "⚠ في " + problems.Count + " مشكلة:\n\n" + Short(problems));
             });
         }
@@ -736,8 +820,7 @@ namespace RestAura
                 var msg = Util.Cancel ? "توقّفت العملية. النسخة مو كاملة."
                     : all.Count == 0 ? "✓ النسخة انفحصت وكل المحدد جوّاتها. جاهز تفرمت."
                     : "⚠ لا تفرمت لسا. في " + all.Count + " مشكلة:\n\n" + Short(all);
-                Find<TextBlock>("Log").Text = result.Dir;
-                Notify(all.Count == 0 ? "RestAura: backup ready" : "RestAura: backup finished with problems");
+                Status(result.Dir);
                 Options.LastBackup = result.Dir;
                 var good = !Util.Cancel && all.Count == 0;
                 if (good) Options.Verified = result.Dir;
@@ -766,9 +849,8 @@ namespace RestAura
             Background(() => Engine.Restore(dir, list, v, progress), () =>
             {
                 var failed = chosen.Count(i => i.Status.StartsWith("✗"));
-                Find<TextBlock>("Log").Text = "خلص الإرجاع.";
+                Status("خلص الإرجاع.");
                 Finished();
-                Notify("RestAura: restore finished");
                 if (Options.RestartAfter && !Util.Cancel && failed == 0 && Ask("بدك أعيد تشغيل الجهاز هلأ؟ احفظ شغلك أول."))
                     { string ignored; Util.Run("shutdown", "/r /t 15", out ignored); }
                 var lines = string.Join("\n", chosen.Where(i => i.Status.StartsWith("✗")).Select(i => i.Name + "  " + i.Status));
@@ -788,24 +870,31 @@ namespace RestAura
                 timer.Stop();
                 foreach (var box in win.OwnedWindows.Cast<Window>().ToList())
                 {
-                    var root = (FrameworkElement)box.Content;
-                    var w = root.ActualWidth + 40; var h = root.ActualHeight + 40;
-                    var dv = new DrawingVisual();
-                    using (var dc = dv.RenderOpen())
-                    {
-                        dc.DrawRectangle(Brush("#08090C"), null, new Rect(0, 0, w, h));
-                        dc.DrawRectangle(new VisualBrush(root) { Stretch = Stretch.None, RelativeTransform = new ScaleTransform(-1, 1, 0.5, 0.5) }, null, new Rect(20, 20, root.ActualWidth, root.ActualHeight));
-                    }
-                    var bmp = new RenderTargetBitmap((int)w, (int)h, 96, 96, PixelFormats.Pbgra32);
-                    bmp.Render(dv);
-                    var enc = new PngBitmapEncoder();
-                    enc.Frames.Add(BitmapFrame.Create(bmp));
-                    using (var f = File.Create(Path.Combine(outDir, name + ".png"))) enc.Save(f);
+                    SavePicture(Path.Combine(outDir, name + ".png"), win, box);
                     box.Close();
                 }
             };
             timer.Start();
             open();
+        }
+
+        // One window, or a few on top of each other.
+        static void SavePicture(string file, params Window[] windows)
+        {
+            var first = (FrameworkElement)windows[0].Content;
+            var area = new Rect(0, 0, first.ActualWidth, first.ActualHeight);
+            var picture = new DrawingVisual();
+            using (var dc = picture.RenderOpen())
+                foreach (var w in windows)
+                {
+                    dc.DrawRectangle(w.Background, null, area);
+                    dc.DrawRectangle(new VisualBrush((Visual)w.Content) { Stretch = Stretch.None }, null, area);
+                }
+            var bmp = new RenderTargetBitmap((int)area.Width, (int)area.Height, 96, 96, PixelFormats.Pbgra32);
+            bmp.Render(picture);
+            var png = new PngBitmapEncoder();
+            png.Frames.Add(BitmapFrame.Create(bmp));
+            using (var f = File.Create(file)) png.Save(f);
         }
 
         // ---------- screenshots of every page, for checking the layout ----------
@@ -824,18 +913,7 @@ namespace RestAura
                 {
                     var root = w.Content as FrameworkElement;
                     if (root == null || !w.IsVisible || root.ActualWidth < 1) continue;
-                    var area = new Rect(0, 0, root.ActualWidth, root.ActualHeight);
-                    var picture = new DrawingVisual();
-                    using (var dc = picture.RenderOpen())
-                    {
-                        dc.DrawRectangle(w.Background, null, area);
-                        dc.DrawRectangle(new VisualBrush(root) { Stretch = Stretch.None }, null, area);
-                    }
-                    var bmp = new RenderTargetBitmap((int)area.Width, (int)area.Height, 96, 96, PixelFormats.Pbgra32);
-                    bmp.Render(picture);
-                    var png = new PngBitmapEncoder();
-                    png.Frames.Add(BitmapFrame.Create(bmp));
-                    using (var f = File.Create(Path.Combine(Paths.TestRoot, name + "-" + n++ + ".png"))) png.Save(f);
+                    SavePicture(Path.Combine(Paths.TestRoot, name + "-" + n++ + ".png"), w);
                 }
             };
             timer.Start();
@@ -843,6 +921,7 @@ namespace RestAura
 
         int Shoot(string outDir)
         {
+            keepOptions = true;
             Directory.CreateDirectory(outDir);
             win.ShowInTaskbar = false;
             win.WindowStartupLocation = WindowStartupLocation.Manual;
@@ -856,7 +935,7 @@ namespace RestAura
             }
             File.WriteAllText(Path.Combine(outDir, "auto.txt"), string.Join("\r\n", items.Where(i => i.Get("auto") != null).Select(i => i.Section + ": " + i.Name)), System.Text.Encoding.UTF8);
             File.WriteAllText(Path.Combine(outDir, "scan.txt"), "items: " + items.Count + "  log: " + Find<TextBlock>("Log").Text + "\r\n" + string.Join("\r\n", items.GroupBy(i => i.Section).Select(g => g.Key + ": " + g.Count(i => i.Get("icon") != null) + "/" + g.Count() + " real  without: " + string.Join(", ", g.Where(i => i.Get("icon") == null).Select(i => i.Name).Take(12)))), System.Text.Encoding.UTF8);
-            foreach (var key in new[] { "home", "programs", "games", "browser", "more", "tools", "options", "tiles", "finish", "settingstiles", "appsettings" })
+            foreach (var key in new[] { "home", "programs", "games", "browser", "more", "clean", "tools", "options", "about", "tiles", "finish", "settingstiles", "appsettings" })
             {
                 if (key == "settingstiles") { HideOverlay(); Navigate("drivers"); if (!Options.Tiles.Contains("drivers")) Options.Tiles.Add("drivers"); }
                 else if (key == "tiles") { Navigate("programs"); if (!Options.Tiles.Contains("programs")) Options.Tiles.Add("programs"); }
@@ -878,26 +957,18 @@ namespace RestAura
                 wait.Tick += (s, e) => { wait.Stop(); frame.Continue = false; };
                 wait.Start();
                 Dispatcher.PushFrame(frame);
-                var root = (FrameworkElement)win.Content;
-                var bmp = new RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, PixelFormats.Pbgra32);
-                var dv = new DrawingVisual();
-                using (var dc = dv.RenderOpen())
-                {
-                    var r = new Rect(0, 0, root.ActualWidth, root.ActualHeight);
-                    dc.DrawRectangle(win.Background, null, r);
-                    var vb = new VisualBrush(root) { Stretch = Stretch.None };
-                    dc.DrawRectangle(vb, null, r);
-                }
-                bmp.Render(dv);
-                var enc = new PngBitmapEncoder();
-                enc.Frames.Add(BitmapFrame.Create(bmp));
-                using (var f = File.Create(Path.Combine(outDir, key + ".png"))) enc.Save(f);
-                if (key == "options") continue;
+                SavePicture(Path.Combine(outDir, key + ".png"), win);
             }
             ShootDialog(outDir, "ask", () => Ask("⚠ هالمكان على قرص الويندوز، والفورمات رح يمسحه.\nبدك تكمّل؟"));
             ShootDialog(outDir, "say", () => Say("✓ النسخة سليمة."));
             ShootDialog(outDir, "details", () => Details(items.First(i => i.Section == "programs")));
+            var browsed = items.FirstOrDefault(i => i.Section == "appsettings" && i.Kind == "folder");
+            if (browsed != null) ShootDialog(outDir, "browse", () => BrowseFolder(browsed));
             ShootDialog(outDir, "password", () => AskPassword("اختار كلمة سر للنسخة.", true));
+            ShootDialog(outDir, "result", () => ShowResult(Safety.Remaining(items)));
+            ShootDialog(outDir, "wizard", Wizard);
+            // Words that were shown without a translation.
+            File.WriteAllLines(Path.Combine(outDir, "missing.txt"), Lang.Missing, System.Text.Encoding.UTF8);
             win.Close();
             return 0;
         }

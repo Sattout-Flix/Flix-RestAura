@@ -16,17 +16,10 @@ namespace RestAura
     {
         void BuildMoreTools(StackPanel tools)
         {
-            var at = tools.Children.IndexOf(toolsOut);
-            Action<string, Action<WrapPanel>> group = (title, fill) =>
-            {
-                var row = new WrapPanel();
-                fill(row);
-                tools.Children.Insert(at++, Heading(title));
-                tools.Children.Insert(at++, row);
-            };
+            Action<string, Action<Panel>> group = (title, fill) => { tools.Children.Add(Heading(title)); fill(ToolRow(tools)); };
             group("تجهيز الفورمات", row =>
             {
-                Tool(row, "دليل فلاشة ويندوز من مايكروسوفت", () => Util.Open("https://www.microsoft.com/software-download/windows11")).ToolTip = "بيفتح موقع مايكروسوفت";
+                Tool(row, "دليل فلاشة ويندوز من مايكروسوفت", () => Util.Open("https://www.microsoft.com/software-download/windows11")).ToolTip = T("بيفتح موقع مايكروسوفت");
                 Tool(row, "حط تعريف النت على الفلاشة", () => Usb(Safety.NetworkDrivers));
                 Tool(row, "ملف تخطّي أسئلة ويندوز", () => Usb(Safety.Unattend));
                 Tool(row, "زر فتح النسخة على الفلاشة", () => Usb(Launcher));
@@ -51,7 +44,6 @@ namespace RestAura
                 Tool(row, "جاهزية الفورمات", ShowReadiness);
                 Tool(row, "السجل", () => ShowResult(Journal.Text()));
                 Tool(row, "انسخ السجل", () => { try { Clipboard.SetText(Journal.Text()); ShowResult("انتسخ. الصقه وين ما بدك."); } catch (Exception) { ShowResult(Journal.Text()); } });
-                Tool(row, "ثبّت RestAura على الجهاز", InstallSelf);
             });
         }
 
@@ -100,10 +92,10 @@ namespace RestAura
 
         string AskText(string title)
         {
-            var panel = new StackPanel { Margin = new Thickness(20) };
-            panel.Children.Add(new TextBlock { Text = title, Foreground = Brush("#F3F4F6"), Margin = new Thickness(0, 0, 0, 10), TextWrapping = TextWrapping.Wrap });
+            var panel = new StackPanel { Margin = new Thickness(24, 8, 24, 24) };
+            panel.Children.Add(new TextBlock { Text = T(title), Foreground = Brush("#F4F6FA"), Margin = new Thickness(0, 0, 0, 10), TextWrapping = TextWrapping.Wrap });
             var input = new TextBox { Padding = new Thickness(8) };
-            var ok = new Button { Content = "تمام", IsDefault = true, Style = (Style)win.Resources["Primary"], Margin = new Thickness(0, 14, 0, 0) };
+            var ok = new Button { Content = T("تمام"), IsDefault = true, Style = (Style)win.Resources["Primary"], Margin = new Thickness(0, 14, 0, 0) };
             panel.Children.Add(input); panel.Children.Add(ok);
             var box = Dialog("RestAura", 420, 0, panel);
             ok.Click += (s, e) => box.DialogResult = true;
@@ -170,59 +162,20 @@ namespace RestAura
             });
         }
 
-        void InstallSelf()
-        {
-            if (!Ask("رح ينتسخ RestAura على Program Files وينعمل إلو اختصار على سطح المكتب وقائمة ابدأ. بدك تكمّل؟")) return;
-            try
-            {
-                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "RestAura");
-                var exe = Path.Combine(dir, "RestAura.exe");
-                var self = System.Reflection.Assembly.GetExecutingAssembly().Location;
-                Directory.CreateDirectory(dir);
-                if (!self.Equals(exe, StringComparison.OrdinalIgnoreCase)) File.Copy(self, exe, true);
-                dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
-                foreach (var place in new[] { Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.Programs })
-                {
-                    dynamic link = shell.CreateShortcut(Path.Combine(Environment.GetFolderPath(place), "RestAura.lnk"));
-                    link.TargetPath = exe;
-                    link.WorkingDirectory = dir;
-                    link.Save();
-                }
-                ShowResult("✓ تنصّب على " + dir);
-            }
-            catch (Exception ex) { Say("ما زبط: " + ex.Message); }
-        }
-
-        // Optional push to the phone through ntfy.sh, only when a topic was typed in.
-        static void Notify(string message)
-        {
-            var topic = (Options.PhoneTopic ?? "").Trim();
-            if (topic.Length < 6 || !topic.All(c => char.IsLetterOrDigit(c) || c == '-' || c == '_')) return;
-            System.Threading.ThreadPool.QueueUserWorkItem(_ =>
-            {
-                try
-                {
-                    ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-                    using (var web = new WebClient()) web.UploadData("https://ntfy.sh/" + topic, Encoding.UTF8.GetBytes(message));
-                }
-                catch (Exception) { }
-            });
-        }
-
         // ---------- step by step ----------
         void Wizard()
         {
-            var panel = new StackPanel { Margin = new Thickness(26) };
-            var box = Dialog("خطوة بخطوة", 560, 440, panel);
+            var panel = new StackPanel { Margin = new Thickness(26, 6, 26, 24) };
+            var box = Dialog("خطوة بخطوة", 560, 0, panel);
             Action<string, string, string[], Action<int>> step = (title, text, buttons, pick) =>
             {
                 panel.Children.Clear();
-                panel.Children.Add(new TextBlock { Text = title, FontSize = 21, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
-                panel.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#A3AAB8"), Margin = new Thickness(0, 0, 0, 16) });
+                panel.Children.Add(new TextBlock { Text = T(title), FontSize = 21, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
+                panel.Children.Add(new TextBlock { Text = T(text), TextWrapping = TextWrapping.Wrap, Foreground = Brush("#A6AEBD"), Margin = new Thickness(0, 0, 0, 16) });
                 for (var i = 0; i < buttons.Length; i++)
                 {
                     var n = i;
-                    var b = new Button { Content = buttons[i], Padding = new Thickness(16, 12, 16, 12), Margin = new Thickness(0, 0, 0, 10) };
+                    var b = new Button { Content = T(buttons[i]), Padding = new Thickness(16, 12, 16, 12), Margin = new Thickness(0, 0, 0, 10) };
                     if (i == 0) b.Style = (Style)win.Resources["Primary"];
                     b.Click += (s, e) => pick(n);
                     panel.Children.Add(b);

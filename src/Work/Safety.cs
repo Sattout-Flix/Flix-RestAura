@@ -238,7 +238,7 @@ namespace RestAura
         {
             var b = new StringBuilder("تجربة بدون تنفيذ: هيك رح يصير\n\n");
             var n = 0;
-            foreach (var i in Engine.Prioritize(Engine.Sorted(items), Engine.Options.InstallFirst))
+            foreach (var i in Engine.Prioritize(Engine.Sorted(items)))
             {
                 string what;
                 switch (i.Kind)

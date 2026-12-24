@@ -85,6 +85,14 @@ namespace RestAura
                     Directory.CreateDirectory(Path.GetDirectoryName(file));
                     File.WriteAllText(file, "{\"roots\":{}}");
                 }
+                else if (i.Kind == "browserset")
+                {
+                    var profile = Paths.Expand(i.Get("path"));
+                    Directory.CreateDirectory(Path.Combine(profile, "bookmarkbackups"));
+                    File.WriteAllText(Path.Combine(profile, "Preferences"), "{\"browser\":{\"theme\":{\"color\":1}}}");
+                    File.WriteAllText(Path.Combine(profile, "prefs.js"), "user_pref(\"browser.startup.page\", 3);\n");
+                    File.WriteAllText(Path.Combine(profile, "bookmarkbackups", "bookmarks-1.jsonlz4"), "fake");
+                }
                 else if (i.Kind == "wallpaper")
                 {
                     i.Data["path"] = Path.Combine(fake, "wall.jpg");

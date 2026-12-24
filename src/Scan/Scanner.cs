@@ -62,7 +62,28 @@ namespace RestAura
         }
 
         // ---------- programs ----------
-        class Installed { public string Name, Version, Publisher, Key, Url, Icon; }
+        class Installed { public string Name, Version, Publisher, Key, Url, Icon, At; }
+
+        // Where a program is installed: what it says itself, or the folder of its icon or uninstaller.
+        static string Place(RegistryKey key)
+        {
+            var said = (Convert.ToString(key.GetValue("InstallLocation")) ?? "").Trim().Trim('"');
+            if (Regex.IsMatch(said, @"^[A-Za-z]:\\.") && Directory.Exists(said)) return said.TrimEnd('\\');
+            foreach (var value in new[] { "DisplayIcon", "UninstallString" })
+            {
+                var m = Regex.Match(Convert.ToString(key.GetValue(value)) ?? "", @"[A-Za-z]:\\[^""<>|]*?\.(exe|ico|dll)", RegexOptions.IgnoreCase);
+                if (!m.Success || Shared(m.Value) || !File.Exists(m.Value)) continue;
+                return Path.GetDirectoryName(m.Value);
+            }
+            return null;
+        }
+
+        // Installers keep icons and uninstallers in these, whatever drive the program is on.
+        static bool Shared(string path)
+        {
+            return new[] { Environment.SpecialFolder.Windows, Environment.SpecialFolder.CommonApplicationData }
+                .Any(f => path.StartsWith(Environment.GetFolderPath(f) + "\\", StringComparison.OrdinalIgnoreCase));
+        }
 
         static List<Installed> ReadUninstall()
         {
@@ -88,7 +109,8 @@ namespace RestAura
                                 Version = Convert.ToString(s.GetValue("DisplayVersion")),
                                 Publisher = Convert.ToString(s.GetValue("Publisher")),
                                 Url = Convert.ToString(s.GetValue("URLInfoAbout") ?? s.GetValue("HelpLink")),
-                                Icon = s.GetValue("DisplayIcon") as string
+                                Icon = s.GetValue("DisplayIcon") as string,
+                                At = Place(s)
                             });
                         }
                 }
@@ -146,7 +168,7 @@ namespace RestAura
                 string name;
                 if (!names.TryGetValue(kv.Key, out name) || name.Length == 0) name = kv.Key;
                 var n = Norm(name);
-                var hits = reg.Where(i => n.Length > 3 && (Norm(i.Name) == n || (name.Length > 25 && Norm(i.Name).StartsWith(n)))).ToList();
+                var hits = reg.Where(i => n.Length > 2 && (Norm(i.Name) == n || (name.Length > 25 && Norm(i.Name).StartsWith(n)))).ToList();
                 foreach (var h in hits) used.Add(h);
                 if (hits.Count > 0) name = hits[0].Name;
                 // Runtimes and Windows parts come back on their own.
@@ -156,6 +178,8 @@ namespace RestAura
                 if (versions.ContainsKey(kv.Key)) it.Data["version"] = versions[kv.Key];
                 var picture = hits.Select(h => Icons.FromProgram(h.Icon)).FirstOrDefault(x => x != null);
                 if (picture != null) it.Data["icon"] = picture;
+                var at = hits.Select(h => h.At).FirstOrDefault(x => x != null);
+                if (at != null) it.Data["at"] = at;
                 it.Selected = true;
                 result.Add(it);
             }
@@ -169,6 +193,7 @@ namespace RestAura
                 var it = new Item("programs", "manual", i.Name, "تنصيب يدوي" + (string.IsNullOrEmpty(i.Publisher) ? "" : " · " + i.Publisher));
                 it.Selected = true;
                 if (Report.IsWeb(i.Url)) it.Data["url"] = i.Url;
+                if (i.At != null) it.Data["at"] = i.At;
                 var picture = Icons.FromProgram(i.Icon);
                 if (picture != null) it.Data["icon"] = picture;
                 string setup;
@@ -213,6 +238,7 @@ namespace RestAura
                         var it = new Item("games", "steam", name, "Steam");
                         it.Data["appid"] = id;
                         it.Data["library"] = lib;
+                        it.Data["at"] = Path.Combine(apps, "common", Vdf(t, "installdir") ?? "");
                         var picture = Icons.FromSteam(steam, id);
                         if (picture != null) it.Data["icon"] = picture;
                         var cover = Icons.Cover(steam, id);
@@ -234,6 +260,7 @@ namespace RestAura
                     if (!d.ContainsKey("DisplayName") || !d.ContainsKey("AppName")) continue;
                     var it = new Item("games", "epic", (string)d["DisplayName"], "Epic Games");
                     it.Data["appname"] = (string)d["AppName"];
+                    if (d.ContainsKey("InstallLocation") && Regex.IsMatch(Convert.ToString(d["InstallLocation"]), @"^[A-Za-z]:")) it.Data["at"] = Convert.ToString(d["InstallLocation"]).Replace('/', '\\');
                     if (d.ContainsKey("InstallSize")) it.Size = Convert.ToInt64(d["InstallSize"]);
                     it.Selected = true;
                     yield return it;
@@ -244,6 +271,7 @@ namespace RestAura
                 if (launcher == null) continue;
                 var it = new Item("games", "othergame", i.Name, launcher);
                 it.Data["launcher"] = launcher;
+                if (i.At != null) it.Data["at"] = i.At;
                 it.Selected = true;
                 yield return it;
             }

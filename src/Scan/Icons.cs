@@ -111,6 +111,7 @@ namespace RestAura
         {
             public string Name;
             public Func<string> Load;
+            public string At;   // the folder of the program, when it is known
         }
 
         // Gives every program-like item without a picture the picture of the program it belongs to.
@@ -127,6 +128,7 @@ namespace RestAura
                 sources.Add(new Source { Name = Plain(i.Name), Load = () => picture });
             }
             sources = sources.Where(s => s.Name.Length >= 3).ToList();
+            Places(items, sources);
 
             foreach (var item in items)
             {
@@ -142,6 +144,40 @@ namespace RestAura
                 if (picture == null && item.Get("path") != null) picture = Find(sources, Plain(Path.GetFileName(item.Get("path").TrimEnd('\\'))));
                 if (picture != null) item.Data["icon"] = picture;
             }
+        }
+
+        // Programs that Windows has no install folder for: a shortcut, a store app or
+        // a folder among the installed programs of exactly that name shows where it is.
+        static void Places(List<Item> items, List<Source> sources)
+        {
+            var folders = ProgramFolders();
+            foreach (var item in items.Where(i => i.Get("at") == null && (i.Section == "programs" || i.Section == "games")))
+            {
+                var names = new[] { Plain(item.Name), Plain((item.Get("id") ?? "").Split('.').Last()) };
+                var hit = names.Where(n => n.Length >= 3).SelectMany(n => sources.Where(s => s.Name == n && s.At != null)).FirstOrDefault();
+                string folder;
+                if (hit != null) item.Data["at"] = hit.At;
+                else if (names[0].Length >= 3 && folders.TryGetValue(names[0], out folder)) item.Data["at"] = folder;
+            }
+        }
+
+        static Dictionary<string, string> ProgramFolders()
+        {
+            var found = new Dictionary<string, string>();
+            var roots = DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed).SelectMany(d => new[] { d.Name + "Program Files", d.Name + "Program Files (x86)" })
+                .Concat(new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs") });
+            foreach (var root in roots)
+            {
+                try { if (Directory.Exists(root)) foreach (var folder in Directory.GetDirectories(root)) if (!found.ContainsKey(Plain(Path.GetFileName(folder)))) found[Plain(Path.GetFileName(folder))] = folder; }
+                catch (Exception) { }
+            }
+            return found;
+        }
+
+        static string FolderOf(string target)
+        {
+            var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows) + "\\";
+            return Regex.IsMatch(target, @"^[A-Za-z]:\\.+\.exe$", RegexOptions.IgnoreCase) && !target.StartsWith(windows, StringComparison.OrdinalIgnoreCase) ? Path.GetDirectoryName(target) : null;
         }
 
         static string Find(List<Source> sources, string name)
@@ -172,7 +208,7 @@ namespace RestAura
                     if (target.Length == 0 && icon.StartsWith(",")) continue;
                     var from = icon.Length > 0 && !icon.StartsWith(",") ? icon : target;
                     var fallback = target;
-                    yield return new Source { Name = Plain(Path.GetFileNameWithoutExtension(file)), Load = () => FromProgram(from) ?? FromProgram(fallback) };
+                    yield return new Source { Name = Plain(Path.GetFileNameWithoutExtension(file)), At = FolderOf(target), Load = () => FromProgram(from) ?? FromProgram(fallback) };
                 }
             }
         }
@@ -247,8 +283,8 @@ namespace RestAura
                         var package = id.Split('_')[0];
                         var display = key.GetValue("DisplayName") as string;
                         Func<string> load = () => Logo(root);
-                        found.Add(new Source { Name = Plain(package.Split('.').Last()), Load = load });
-                        if (display != null && !display.StartsWith("@")) found.Add(new Source { Name = Plain(display), Load = load });
+                        found.Add(new Source { Name = Plain(package.Split('.').Last()), At = root, Load = load });
+                        if (display != null && !display.StartsWith("@")) found.Add(new Source { Name = Plain(display), At = root, Load = load });
                     }
             }
             return found;

@@ -15,13 +15,15 @@ namespace RestAura
     public partial class App
     {
         ScrollViewer toolsPage, optionsPage;
-        TextBox toolsOut;
         readonly List<Button> toolButtons = new List<Button>();
 
         static Prefs Options { get { return Engine.Options; } }
 
+        static bool keepOptions;   // taking pictures must not touch the person's own settings
+
         static void SaveOptions()
         {
+            if (keepOptions) return;
             // Setups and folders are written by other screens, so take the newest ones.
             var disk = Prefs.Load();
             Options.Setups = disk.Setups;
@@ -34,34 +36,42 @@ namespace RestAura
             Engine.Options = Prefs.Load();
             Tree.Excludes = (Engine.Options.Excludes ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)
                 .Select(s => s.Trim()).Where(s => s.Length > 0 && s != "*").ToList();
-        }
-
-        TextBlock Heading(string text)
-        {
-            return new TextBlock { Text = text, FontWeight = FontWeights.Bold, FontSize = 16, Margin = new Thickness(0, 16, 0, 8), Foreground = Brush("#F3F4F6") };
+            Lang.Choose(Engine.Options.Language, Engine.Options.SeenGuide);
+            Engine.Options.Language = Lang.Code;
         }
 
         static string ToolIcon(string title)
         {
             var icons = new[] {
-                new[] { "تحقق", "\uE9D5" }, new[] { "مساحة", "\uE9D2" }, new[] { "أكبر", "\uE8A9" }, new[] { "مكرر", "\uE8C8" }, new[] { "قارن", "\uE8AB" },
-                new[] { "تراجع", "\uE7A7" }, new[] { "احذف", "\uE74D" }, new[] { "تعريف", "\uE950" }, new[] { "دليل", "\uE82D" }, new[] { "فلاشة", "\uE88E" },
-                new[] { "قرص", "\uEDA2" }, new[] { "مجلد", "\uE8B7" }, new[] { "الأجزاء", "\uE8C6" }, new[] { "تحديد", "\uE73A" }, new[] { "جرّب", "\uE768" },
-                new[] { "بإيدي", "\uE9D5" }, new[] { "حدّث", "\uE895" }, new[] { "السجل", "\uE7C3" }, new[] { "ثبّت", "\uE896" }, new[] { "خط", "\uE8D2" },
-                new[] { "أسبوعي", "\uE787" }, new[] { "أسئلة", "\uE897" }, new[] { "داعي", "\uE721" } };
+                new[] { "تحقق", "check" }, new[] { "مساحة", "chart" }, new[] { "أكبر", "chart" }, new[] { "مكرر", "copy" }, new[] { "قارن", "compare" },
+                new[] { "تراجع", "undo" }, new[] { "احذف", "trash" }, new[] { "تعريف", "drivers" }, new[] { "دليل", "windows" }, new[] { "أسئلة", "question" }, new[] { "قسّم", "split" }, new[] { "فلاشة", "usb" },
+                new[] { "قرص", "disk" }, new[] { "مجلد", "files" }, new[] { "الأجزاء", "many" }, new[] { "احفظ تحديدي", "saves" }, new[] { "تحديد", "first" }, new[] { "جرّب", "play" },
+                new[] { "بإيدي", "accounts" }, new[] { "حدّث", "restart" }, new[] { "انسخ", "copy" }, new[] { "السجل", "paper" }, new[] { "ثبّت", "offline" },
+                new[] { "ناقص", "search" }, new[] { "جاهزية", "shield" }, new[] { "داعي", "trash" } };
             foreach (var i in icons)
                 if (title.Contains(i[0])) return i[1];
-            return "\uE8B7";
+            return "files";
+        }
+
+        // Tools stand three in a row, all of one size.
+        static Panel ToolRow(Panel page)
+        {
+            var row = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3, Margin = new Thickness(0, 0, -10, 6) };
+            page.Children.Add(row);
+            return row;
         }
 
         Button Tool(Panel panel, string title, Action click)
         {
-            var content = new StackPanel { Orientation = Orientation.Horizontal };
-            var glyph = new TextBlock { Text = ToolIcon(title), FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 16, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
-            glyph.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
-            content.Children.Add(glyph);
-            content.Children.Add(new TextBlock { Text = title, VerticalAlignment = VerticalAlignment.Center });
-            var b = new Button { Content = content, Margin = new Thickness(0, 0, 10, 10), Padding = new Thickness(16, 10, 16, 10) };
+            var content = new DockPanel();
+            var badge = Badge(ToolIcon(title), false);
+            badge.Width = badge.Height = 38;
+            badge.CornerRadius = new CornerRadius(12);
+            badge.Margin = new Thickness(0, 0, 12, 0);
+            DockPanel.SetDock(badge, Dock.Left);
+            content.Children.Add(badge);
+            content.Children.Add(new TextBlock { Text = T(title), FontWeight = FontWeights.Bold, FontSize = 14.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+            var b = new Button { Content = content, Margin = new Thickness(0, 0, 10, 10), Padding = new Thickness(14, 10, 14, 10), MinHeight = 62, HorizontalContentAlignment = HorizontalAlignment.Stretch };
             b.Click += (s, e) => { if (!busy) click(); };
             panel.Children.Add(b);
             toolButtons.Add(b);
@@ -73,82 +83,103 @@ namespace RestAura
             var content = (Grid)Find<Grid>("ListPage").Parent;
 
             var tools = new StackPanel();
+            PageHead(tools, "أدوات", "أشياء بتساعدك قبل الفورمات وبعده.");
             tools.Children.Add(Heading("قبل الفورمات"));
-            var row = new WrapPanel(); tools.Children.Add(row);
+            var row = ToolRow(tools);
             Tool(row, "قائمة التحقق ومفتاح ويندوز", () => Work(Tools.Checklist));
             Tool(row, "وين رايحة المساحة", () => ShowResult(Tools.Chart(items, Sections.ToDictionary(s => s.Key, s => s.Title))));
             Tool(row, "أكبر 20 ملف", () => Work(() => Tools.Largest(FileRoots())));
             Tool(row, "الملفات المكررة", () => Work(() => Tools.Duplicates(FileRoots())));
             Tool(row, "قارن نسختين", CompareBackups);
+            BuildMoreTools(tools);
             tools.Children.Add(Heading("بعد الفورمات"));
-            row = new WrapPanel(); tools.Children.Add(row);
+            row = ToolRow(tools);
             Tool(row, "تراجع عن إعدادات رجّعتها", UndoSettings);
             Tool(row, "احذف برامج ويندوز الزايدة", RemoveExtras);
             Tool(row, "التعريفات القديمة", () => { Util.Open("ms-settings:windowsupdate-optionalupdates"); Work(Tools.OldDrivers); });
-            toolsOut = new TextBox { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, Background = Brush("#171B24"), Foreground = Brush("#F3F4F6"),
-                BorderBrush = Brush("#262B36"), Padding = new Thickness(14), MinHeight = 340, Margin = new Thickness(0, 8, 10, 0) };
-            tools.Children.Add(toolsOut);
-            toolsPage = new ScrollViewer { Content = tools, Margin = new Thickness(22, 0, 12, 8), Visibility = Visibility.Collapsed, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            toolsPage = Page(tools);
 
-            var o = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };
+            var o = new StackPanel();
+            PageHead(o, "الإعدادات", "اللغة والشكل، وكيف بتنعمل النسخة وبترجع.");
+            o.Children.Add(Heading("البرنامج"));
+            Row(o, "language", "اللغة", "لغة البرنامج كله، حتى التقارير", Seg(new[] { "العربية", "English" }, Lang.English ? 1 : 0, n =>
+            {
+                if (Lang.English == (n == 1)) return;
+                Options.Language = n == 1 ? "en" : "ar";
+                Lang.English = n == 1;
+                SaveOptions();
+                Rebuild();
+            }));
+            var colors = new StackPanel { Orientation = Orientation.Horizontal };
+            Swatches(colors, 24);
+            Row(o, "color", "لون البرنامج", "لون الأزرار والإضاءة", colors);
+            Row(o, "moon", "الثيم", null, Seg(new[] { "غامق", "فاتح" }, Options.Light ? 1 : 0, n =>
+            {
+                if (Options.Light == (n == 1)) return;
+                Options.Light = n == 1;
+                SaveOptions();
+                Rebuild();
+            }));
+            var fonts = new ComboBox { Width = 250 };
+            fonts.Items.Add(T("خط البرنامج (Archivo)"));
+            foreach (var name in InstalledFonts()) fonts.Items.Add(name);
+            fonts.SelectedIndex = string.IsNullOrEmpty(Options.FontName) ? 0 : Math.Max(0, fonts.Items.IndexOf(Options.FontName));
+            fonts.SelectionChanged += (s, e) => { Options.FontName = fonts.SelectedIndex <= 0 ? "" : (string)fonts.SelectedItem; SaveOptions(); ApplyFont(); };
+            Row(o, "font", "الخط", "خط البرنامج، أو أي خط موجود على جهازك", fonts);
+            var zooms = new[] { 1, 1.1, 1.25 };
+            Row(o, "size", "حجم الكلام", null, Seg(new[] { "عادي", "أكبر", "كبير كتير" }, Math.Max(0, Array.IndexOf(zooms, Options.Zoom)), n => { Options.Zoom = zooms[n]; SaveOptions(); ApplyZoom(); }));
+
+            Switch(o, "offline", "التحديث التلقائي", "بيشوف إذا في نسخة جديدة. ما بينزل شي قبل ما تكبس", Options.Updates, v => Options.Updates = v);
+
             o.Children.Add(Heading("النسخ"));
-            Switch(o, "ضغط النسخة (أصغر، وأبطأ شوي)", Options.Compress, v => Options.Compress = v);
-            Text(o, "لا تنسخ هالأسماء (افصل بـ ; مثل *.iso;node_modules)", Options.Excludes, v => Options.Excludes = v);
-            var second = Text(o, "نسخة تانية تلقائية على (مجلد أو \\\\جهاز\\مجلد)", Options.SecondCopy, v => Options.SecondCopy = v);
-            var places = new WrapPanel(); o.Children.Add(places);
-            Tool(places, "اختار مجلد", () => { var d = PickFolder("وين النسخة التانية؟"); if (d != null) second.Text = d; });
-            var cloud = Clouds();
-            foreach (var c in cloud) { var path = c.Value; Tool(places, c.Key, () => second.Text = path); }
-            Switch(o, "طفّي الجهاز بعد ما تخلص النسخة بدون مشاكل", Options.Shutdown, v => Options.Shutdown = v);
-            var weekly = new WrapPanel(); o.Children.Add(weekly);
-            Tool(weekly, "شغّل نسخ أسبوعي تلقائي", () => Weekly(true));
-            Tool(weekly, "وقّف النسخ الأسبوعي", () => Weekly(false));
-            o.Children.Add(Heading("الإرجاع"));
-            Switch(o, "رجّع نفس نسخة البرنامج القديمة، مو الأحدث", Options.SameVersion, v => Options.SameVersion = v);
-            Switch(o, "أعد تشغيل الجهاز مرة وحدة بعد ما يخلص الإرجاع", Options.RestartAfter, v => Options.RestartAfter = v);
-            Text(o, "إشعار على التلفون: اسم قناة من تطبيق ntfy (اختار اسم طويل صعب التخمين؛ بتنبعت رسالة «خلصت» بس)", Options.PhoneTopic, v => Options.PhoneTopic = v);
-            Switch(o, "نصّب من الملفات المحفوظة (بدون نت)", Options.Offline, v => Options.Offline = v);
-            Switch(o, "نصّب أكتر من برنامج بنفس الوقت", Options.Parallel, v => Options.Parallel = v);
-            Switch(o, "اعمل نقطة استعادة قبل الإرجاع", Options.RestorePoint, v => Options.RestorePoint = v);
-            Text(o, "برامج تتنصّب أول (افصل بـ ;)", Options.InstallFirst, v => Options.InstallFirst = v);
-            o.Children.Add(Heading("الشكل"));
-            var fontRow = new WrapPanel(); o.Children.Add(fontRow);
-            for (var i = 0; i < FontNames.Length; i++)
+            Switch(o, "zip", "ضغط النسخة", "أصغر، وأبطأ شوي", Options.Compress, v => Options.Compress = v);
+            Text(o, "skip", "أسماء ما بتنتسخ", "افصل بـ ; مثل \u202A*.iso;node_modules\u202C", Options.Excludes, v => Options.Excludes = v);
+            var second = Text(o, "copy", "نسخة تانية تلقائية", "على مجلد أو \\\\جهاز\\مجلد", Options.SecondCopy, v => Options.SecondCopy = v);
+            var places = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) }; o.Children.Add(places);
+            Action<Panel, string, Action> small = (panel, title, act) =>
             {
-                var n = i;
-                Tool(fontRow, "خط " + FontNames[i], () => { Options.Font = n; SaveOptions(); ApplyFont(); });
-            }
-            var sizes = new WrapPanel(); o.Children.Add(sizes);
-            foreach (var z in new[] { new[] { "خط عادي", "1" }, new[] { "خط أكبر", "1.1" }, new[] { "خط كبير كتير", "1.25" } })
-            {
-                var value = double.Parse(z[1], System.Globalization.CultureInfo.InvariantCulture);
-                Tool(sizes, z[0], () => { Options.Zoom = value; SaveOptions(); ApplyZoom(); });
-            }
-            Switch(o, "ثيم فاتح (بيتطبق لما تسكّر البرنامج وتفتحه)", Options.Light, v => Options.Light = v);
-            optionsPage = new ScrollViewer { Content = o, Margin = new Thickness(22, 0, 12, 8), Visibility = Visibility.Collapsed, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+                var b = Ghost(title, () => { if (!busy) act(); });
+                b.Margin = new Thickness(0, 0, 8, 8);
+                toolButtons.Add(b);
+                panel.Children.Add(b);
+            };
+            small(places, "اختار مجلد النسخة التانية", () => { var d = PickFolder("وين النسخة التانية؟"); if (d != null) second.Text = d; });
+            foreach (var c in Clouds()) { var path = c.Value; small(places, c.Key, () => second.Text = path); }
+            Switch(o, "power", "طفّي الجهاز بعد النسخ", "بس إذا خلصت النسخة بدون مشاكل", Options.Shutdown, v => Options.Shutdown = v);
+            var weekly = new StackPanel { Orientation = Orientation.Horizontal };
+            small(weekly, "شغّله", () => Weekly(true));
+            small(weekly, "وقّفه", () => Weekly(false));
+            foreach (Button b in weekly.Children) b.Margin = new Thickness(8, 0, 0, 0);
+            Row(o, "calendar", "نسخ أسبوعي تلقائي", "كل يوم أحد الساعة 8 المسا بتتحدّث آخر نسخة", weekly);
 
-            BuildMoreTools(tools);
-            foreach (var page in new[] { toolsPage, optionsPage }) { Grid.SetRow(page, 1); content.Children.Add(page); }
+            o.Children.Add(Heading("الإرجاع"));
+            Switch(o, "tag", "نفس نسخة البرنامج القديمة", "بدل الأحدث", Options.SameVersion, v => Options.SameVersion = v);
+            Switch(o, "restart", "أعد تشغيل الجهاز بعد الإرجاع", "مرة وحدة بعد ما يخلص كلشي", Options.RestartAfter, v => Options.RestartAfter = v);
+            Switch(o, "offline", "نصّب من الملفات المحفوظة", "بدون نت", Options.Offline, v => Options.Offline = v);
+            Switch(o, "many", "نصّب أكتر من برنامج بنفس الوقت", "أسرع، وبيضغط على الجهاز أكتر", Options.Parallel, v => Options.Parallel = v);
+            Switch(o, "shield", "نقطة استعادة قبل الإرجاع", "لترجع لورا إذا صار شي", Options.RestorePoint, v => Options.RestorePoint = v);
+            optionsPage = Page(o);
+
+            BuildAbout();
+            BuildClean();
+            foreach (var page in new[] { toolsPage, optionsPage, aboutPage, cleanPage }) { Grid.SetRow(page, 1); content.Children.Add(page); }
+            // The waiting screen covers them.
+            Panel.SetZIndex(Find<Border>("Overlay"), 10);
         }
 
-        void Switch(Panel panel, string title, bool value, Action<bool> set)
+        void Switch(Panel panel, string icon, string title, string note, bool value, Action<bool> set)
         {
-            var dock = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
             var sw = new CheckBox { Style = (Style)win.Resources["Switch"], IsChecked = value };
             sw.Click += (s, e) => { set(sw.IsChecked == true); SaveOptions(); };
-            DockPanel.SetDock(sw, Dock.Right);
-            dock.Children.Add(sw);
-            dock.Children.Add(new TextBlock { Text = title, VerticalAlignment = VerticalAlignment.Center, Foreground = Brush("#F3F4F6") });
-            panel.Children.Add(dock);
+            Row(panel, icon, title, note, sw);
         }
 
-        TextBox Text(Panel panel, string title, string value, Action<string> set)
+        TextBox Text(Panel panel, string icon, string title, string note, string value, Action<string> set)
         {
-            panel.Children.Add(new TextBlock { Text = title, Foreground = Brush("#A3AAB8"), Margin = new Thickness(0, 8, 0, 4) });
-            var box = new TextBox { Text = value ?? "", Padding = new Thickness(10, 8, 10, 8), Background = Brush("#171B24"), Foreground = Brush("#F3F4F6"),
-                BorderBrush = Brush("#2C323F"), FlowDirection = FlowDirection.LeftToRight, Margin = new Thickness(0, 0, 0, 6) };
+            var box = new TextBox { Text = value ?? "", Width = 300, Height = 38, Padding = new Thickness(11, 0, 11, 0), VerticalContentAlignment = VerticalAlignment.Center, Background = Brush("#1B1F2A"),
+                FlowDirection = FlowDirection.LeftToRight };
             box.TextChanged += (s, e) => { set(box.Text); SaveOptions(); LoadOptions(); };
-            panel.Children.Add(box);
+            Row(panel, icon, title, note, box);
             return box;
         }
 
@@ -164,14 +195,28 @@ namespace RestAura
             return result;
         }
 
-        void ShowResult(string text) { toolsOut.Text = text; }
+        // What a tool found, in a window of its own.
+        void ShowResult(string text)
+        {
+            var panel = new DockPanel { Margin = new Thickness(24, 8, 24, 24) };
+            var words = T(text);
+            var copy = Ghost("انسخ", () => { try { Clipboard.SetText(words); } catch (Exception) { } });
+            copy.HorizontalAlignment = HorizontalAlignment.Left;
+            copy.Margin = new Thickness(0, 14, 0, 0);
+            DockPanel.SetDock(copy, Dock.Bottom);
+            panel.Children.Add(copy);
+            var box = new TextBox { Text = words, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, Padding = new Thickness(14, 12, 14, 12), MinHeight = 90, FontSize = 14,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 460 };
+            panel.Children.Add(box);
+            Dialog("النتيجة", 640, 0, panel).ShowDialog();
+        }
 
         void Work(Func<string> job)
         {
             Util.Cancel = false;
             SetBusy(true);
             Find<ProgressBar>("Progress").IsIndeterminate = true;
-            ShowResult("عم أشتغل...");
+            Overlay("عم أشتغل...", "لحظات...");
             string text = null;
             Background(() => text = job(), () => ShowResult(text));
         }
@@ -208,10 +253,10 @@ namespace RestAura
         {
             var found = Tools.InstalledExtras();
             if (found.Count == 0) { ShowResult("ما لقيت برامج زايدة من القائمة."); return; }
-            var panel = new StackPanel { Margin = new Thickness(16) };
-            var boxes = found.Select(n => new CheckBox { Content = n, Foreground = Brush("#F3F4F6"), Margin = new Thickness(0, 4, 0, 4), FlowDirection = FlowDirection.LeftToRight }).ToList();
+            var panel = new StackPanel { Margin = new Thickness(24, 8, 24, 24) };
+            var boxes = found.Select(n => new CheckBox { Content = n, Foreground = Brush("#F4F6FA"), Margin = new Thickness(0, 4, 0, 4), FlowDirection = FlowDirection.LeftToRight }).ToList();
             foreach (var c in boxes) panel.Children.Add(c);
-            var ok = new Button { Content = "احذف المحدد", Style = (Style)win.Resources["Primary"], Margin = new Thickness(0, 12, 0, 0) };
+            var ok = new Button { Content = T("احذف المحدد"), Style = (Style)win.Resources["Primary"], Margin = new Thickness(0, 12, 0, 0) };
             panel.Children.Add(ok);
             var box = Dialog("برامج ويندوز الزايدة", 520, 620, new ScrollViewer { Content = panel });
             ok.Click += (s, e) => box.DialogResult = true;
@@ -240,7 +285,7 @@ namespace RestAura
             }).ToList();
             if (open.Count == 0) return true;
             var answer = Message("⚠ هالبرامج مفتوحة وممكن ملفاتها تنتسخ ناقصة:\n" + string.Join("، ", open.Select(p => p.ProcessName).Distinct()) +
-                "\n\nإذا بدك أسكّرها، احفظ شغلك أول.", "\uE7BA", null, 2, "سكّرها", "كمّل وهي مفتوحة", "ارجع");
+                "\n\nإذا بدك أسكّرها، احفظ شغلك أول.", "warn", null, 2, "سكّرها", "كمّل وهي مفتوحة", "ارجع");
             if (answer < 0 || answer == 2) return false;
             if (answer == 0)
             {
@@ -287,7 +332,7 @@ namespace RestAura
         {
             string ignored;
             Util.Run("shutdown", "/s /t 90", out ignored);
-            if (Message("الجهاز رح يطفي بعد دقيقة ونص.", "\uE7E8", null, 0, "إلغاء الإطفاء", "خلّيه يطفي") == 0)
+            if (Message("الجهاز رح يطفي بعد دقيقة ونص.", "power", null, 0, "إلغاء الإطفاء", "خلّيه يطفي") == 0)
                 Util.Run("shutdown", "/a", out ignored);
         }
 
@@ -303,7 +348,7 @@ namespace RestAura
             var last = Options.LastBackup;
             if (last == null || !Directory.Exists(last)) { Say("اعمل نسخة أول، والنسخ الأسبوعي بيحدّثها."); return; }
             if (Manifest.Load(last).Lock != null) { Say("آخر نسخة مقفولة بكلمة سر، وما بقدر حدّثها لحالي. اعمل نسخة بدون قفل."); return; }
-            var exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"RestAura\RestAura.exe");
+            var exe = Resume.InstalledExe;
             var self = System.Reflection.Assembly.GetExecutingAssembly().Location;
             try
             {
@@ -322,7 +367,7 @@ namespace RestAura
             var dir = Options.LastBackup;
             if (dir == null || !File.Exists(Path.Combine(dir, Manifest.FileName)) || Manifest.Load(dir).Lock != null) return 1;
             var found = Scanner.ScanAll(s => { });
-            var keys = new HashSet<string>(Options.Selection);
+            var keys = new HashSet<string>(Options.Selection.Except(Options.Removed));
             foreach (var i in found) i.Selected = keys.Contains(i.Key);
             var old = Manifest.Load(dir).Items.Where(i => i.Get("skip") != null).GroupBy(i => i.Key).ToDictionary(g => g.Key, g => g.First().Get("skip"));
             foreach (var i in found.Where(i => old.ContainsKey(i.Key))) i.Data["skip"] = old[i.Key];
@@ -344,23 +389,11 @@ namespace RestAura
         {
             if (view == null) return;
             view.SortDescriptions.Clear();
-            if (how == 1) view.SortDescriptions.Add(new SortDescription("Name", ListSortDirection.Ascending));
+            if (how == 1) view.SortDescriptions.Add(new SortDescription("ShowName", ListSortDirection.Ascending));
             else if (how == 2) view.SortDescriptions.Add(new SortDescription("Size", ListSortDirection.Descending));
             else if (how == 3) view.SortDescriptions.Add(new SortDescription("Kind", ListSortDirection.Ascending));
+            else if (how == 4) { view.SortDescriptions.Add(new SortDescription("DriveSort", ListSortDirection.Ascending)); view.SortDescriptions.Add(new SortDescription("ShowName", ListSortDirection.Ascending)); }
         }
 
-        // The window is written in dark colours; the light theme swaps them.
-        static readonly string[][] LightColors = {
-            new[] { "#0B0E13", "#F4F5F7" }, new[] { "#12151C", "#FFFFFF" }, new[] { "#171B24", "#FFFFFF" }, new[] { "#1C212B", "#ECEEF2" },
-            new[] { "#F3F4F6", "#14171D" }, new[] { "#181C25", "#EEF0F4" }, new[] { "#1F232D", "#FFEBD6" }, new[] { "#262B36", "#DDE1E8" },
-            new[] { "#232833", "#DDE1E8" }, new[] { "#2C323F", "#D3D8E1" }, new[] { "#8B93A3", "#5B6475" }, new[] { "#A3AAB8", "#4B5464" },
-            new[] { "#C9CED8", "#333A47" }, new[] { "#262C38", "#E3E6EC" }, new[] { "#2A303B", "#C3C9D3" }, new[] { "#7FDCA4", "#157A43" } };
-
-        static string Themed(string text)
-        {
-            if (!Engine.Options.Light) return text;
-            foreach (var c in LightColors) text = text.Replace(c[0], c[1]);
-            return text.Replace("Property=\"Foreground\" Value=\"White\"", "Property=\"Foreground\" Value=\"#14171D\"");
-        }
     }
 }

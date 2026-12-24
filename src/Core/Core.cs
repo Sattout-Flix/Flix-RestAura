@@ -26,10 +26,14 @@ namespace RestAura
         bool selected;
         string status = "";
 
-        public long Size { get { return size; } set { size = value; Raise("Size"); Raise("SizeText"); } }
+        public long Size { get { return size; } set { size = value; Raise("Size"); Raise("SizeText"); Raise("DiskText"); } }
         public bool Selected { get { return selected; } set { if (selected != value) { selected = value; Raise("Selected"); } } }
-        public string Status { get { return status; } set { status = value; Raise("Status"); } }
+        public string Status { get { return status; } set { status = value; Raise("Status"); Raise("ShowStatus"); } }
 
+        // What the person reads. The saved words stay as they are.
+        [ScriptIgnore] public string ShowName { get { return Lang.T(Name ?? ""); } }
+        [ScriptIgnore] public string ShowInfo { get { return Lang.T(Info ?? ""); } }
+        [ScriptIgnore] public string ShowStatus { get { return Lang.T(status); } }
         [ScriptIgnore] public string SizeText { get { return size < 0 ? "" : Util.Human(size); } }
         [ScriptIgnore] public string ActionText { get; set; }
         [ScriptIgnore] public byte[] Icon { get { try { var s = Get("icon"); return s == null ? null : Convert.FromBase64String(s); } catch (FormatException) { return null; } } }
@@ -47,16 +51,38 @@ namespace RestAura
             {
                 var parts = new List<string>();
                 long disk;
-                if (long.TryParse(Get("disk"), out disk)) parts.Add("\u202A" + Util.Human(disk) + "\u202C على القرص");
-                if (Get("used") != null) parts.Add("آخر استعمال " + Plus.Ago(Get("used")));
+                if (long.TryParse(Get("disk"), out disk)) parts.Add(Lang.T("\u202A" + Util.Human(disk) + "\u202C على القرص"));
+                if (Get("used") != null) parts.Add(Lang.T("آخر استعمال " + Plus.Ago(Get("used"))));
                 if (Get("note") != null) parts.Add("📝 " + Get("note").Replace("\n", " "));
                 return string.Join(" · ", parts);
             }
         }
-        [ScriptIgnore] public string ExtraVisibility { get { return Extra.Length == 0 ? "Collapsed" : "Visible"; } }
-        public void Changed() { Raise("Star"); Raise("Extra"); Raise("ExtraVisibility"); }
+        // The one quiet line under the name. The package id and the maker are left for the details.
+        [ScriptIgnore] public string Line
+        {
+            get
+            {
+                var info = Info ?? "";
+                if (Section == "programs" && info.StartsWith("تنصيب ")) info = info.Split(new[] { " · " }, StringSplitOptions.None)[0];
+                var parts = new List<string>();
+                if (info.Length > 0) parts.Add(Lang.T(info));
+                if (Get("used") != null) parts.Add(Lang.T("آخر استعمال " + Plus.Ago(Get("used"))));
+                if (Get("note") != null) parts.Add("📝 " + Get("note").Replace("\n", " "));
+                return string.Join("  ·  ", parts);
+            }
+        }
+        // What it takes: the files of the item itself, or what Windows says about an installed program.
+        [ScriptIgnore] public string DiskText { get { long disk; return size < 0 && long.TryParse(Get("disk"), out disk) ? Util.Human(disk) : SizeText; } }
+        // The drive it is installed on, "D:". Empty when Windows does not say.
+        [ScriptIgnore] public string Drive { get { var at = Get("at"); return at == null || at.Length < 2 ? "" : at.Substring(0, 2).ToUpperInvariant(); } }
+        [ScriptIgnore] public string DriveSort { get { return Drive.Length == 0 ? "ZZ" : Drive; } }
+        [ScriptIgnore] public string DriveTip { get { return Get("at"); } }
+        // Hidden keeps its place, so the columns stay in line.
+        [ScriptIgnore] public string DriveVisibility { get { return Drive.Length > 0 ? "Visible" : Section == "programs" || Section == "games" ? "Hidden" : "Collapsed"; } }
+        [ScriptIgnore] public string Marked { get { return Get("tag") == null ? "" : "1"; } }
+        public void Changed() { Raise("Star"); Raise("Marked"); Raise("Line"); }
         // Latin names keep their brackets in place only when laid out left to right.
-        [ScriptIgnore] public string NameDirection { get { return Regex.IsMatch(Name ?? "", @"^[^\p{L}]*[\u0600-\u06FF]") ? "RightToLeft" : "LeftToRight"; } }
+        [ScriptIgnore] public string NameDirection { get { return Regex.IsMatch(ShowName, @"^[^\p{L}]*[\u0600-\u06FF]") ? "RightToLeft" : "LeftToRight"; } }
         [ScriptIgnore] public string ActionVisibility { get { return string.IsNullOrEmpty(ActionText) ? "Collapsed" : "Visible"; } }
 
         public Item() { Data = new Dictionary<string, string>(); }
