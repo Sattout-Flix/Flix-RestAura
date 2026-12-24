@@ -30,6 +30,8 @@ namespace RestAura
             }
             switch (i.Kind)
             {
+                case "oldkey": return "\uE8D7";
+                case "oldfile": return "\uE71B";
                 case "wifi": return "\uE701";
                 case "extension": return "\uEA86";
                 case "bookmarks": return "\uE728";

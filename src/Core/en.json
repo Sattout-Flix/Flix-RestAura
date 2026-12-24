@@ -815,5 +815,22 @@
  "في تحديث جديد: {0}": "Update available: {0}",
  "ما زبط التحديث: {0}": "The update didn't work: {0}",
  "عم أركّب التحديث. البرنامج بيسكّر وبيرجع يفتح لحاله": "Installing the update. RestAura closes and comes back by itself",
- "مكانه على الجهاز": "Where it is"
+ "مكانه على الجهاز": "Where it is",
+ "امسح المفتاح، وبتنحفظ نسخة منه": "Delete the key (a copy is kept)",
+ "انقله على سلة المحذوفات": "Move it to the Recycle Bin",
+ "خلّي ويندوز ينسى الشبكة وكلمة سرها": "Make Windows forget this network and its password",
+ "احذف اللعبة من الجهاز عن طريق Steam": "Remove the game from the computer, through Steam",
+ "احذف التعريف من الجهاز": "Remove the driver from the computer",
+ "احذف المهمة من ويندوز": "Delete the task from Windows",
+ "شيل الطابعة من ويندوز": "Remove the printer from Windows",
+ "انقل المجلد على سلة المحذوفات": "Move the folder to the Recycle Bin",
+ "احذف البرنامج من الجهاز مع بقاياه": "Remove it from the computer, with its leftovers",
+ "انسَ الشبكة": "Forget the network",
+ "«شيله من القائمة بس» ما بيغيّر شي بالجهاز، بس ما بينحفظ بالنسخة.": "“Only take it off the list” changes nothing on the computer. It just won’t be in the backup.",
+ "لقيت {0} من البقايا": "Found {0} leftovers",
+ "رح تنمسح هالبقايا ({0}):": "These leftovers will be deleted ({0}):",
+ "ما عاد في مجلد لأفتحه.": "There is no folder left to open.",
+ "افتح السلة": "Open the bin",
+ "ارجع للتنظيف": "Back to cleaning",
+ "مجلد": "Folder"
 }

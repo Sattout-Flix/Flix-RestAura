@@ -80,6 +80,24 @@ namespace RestAura
             return null;
         }
 
+        // The same in a few words, for the bin beside it.
+        public static string Short(Item i)
+        {
+            string why;
+            if (i.Section == "old") return i.Kind == "oldkey" ? "امسح المفتاح، وبتنحفظ نسخة منه" : "انقله على سلة المحذوفات";
+            if (Plan(i, out why) == null) return "شيله من القائمة بس";
+            switch (i.Kind)
+            {
+                case "wifi": return "خلّي ويندوز ينسى الشبكة وكلمة سرها";
+                case "steam": return "احذف اللعبة من الجهاز عن طريق Steam";
+                case "driver": return "احذف التعريف من الجهاز";
+                case "task": return "احذف المهمة من ويندوز";
+                case "printer": return "شيل الطابعة من ويندوز";
+                case "folder": return "انقل المجلد على سلة المحذوفات";
+            }
+            return "احذف البرنامج من الجهاز مع بقاياه";
+        }
+
         // Folders that Windows, or everything else, lives in. Whatever holds one of them counts too.
         public static bool Guarded(string path)
         {

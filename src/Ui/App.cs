@@ -18,7 +18,7 @@ using WinForms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("RestAura")]
 [assembly: AssemblyProduct("RestAura")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.1.1.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace RestAura
@@ -179,7 +179,7 @@ namespace RestAura
             {
                 var element = e.OriginalSource as FrameworkElement;
                 var item = element == null ? null : element.DataContext as Item;
-                if (item != null) Details(item);
+                if (item != null && item.Section != "old") Details(item);
             };
             var picks = Find<Popup>("PickMenu");
             Find<Button>("BtnPick").Click += (s, e) => picks.IsOpen = true;
@@ -193,6 +193,9 @@ namespace RestAura
                 Refresh();
             };
             Find<Button>("BtnBack").Click += (s, e) => BringBack();
+            Find<Button>("BtnToClean").Click += (s, e) => Show("clean");
+            // The menu stays on "clean" while the leftovers are open.
+            foreach (var rb in NavButtons().Where(r => (string)r.Tag == "clean")) rb.Click += (s, e) => { if (section != "clean") Show("clean"); };
             ApplyZoom();
             ApplyFont();
             RoundCorners();
@@ -231,7 +234,7 @@ namespace RestAura
             view = null;
             Build();
             win.WindowStartupLocation = WindowStartupLocation.Manual;
-            var at = old.WindowState == WindowState.Normal ? new Rect(old.Left, old.Top, old.ActualWidth, old.ActualHeight) : old.RestoreBounds;
+            var at = old.WindowState == WindowState.Normal ? Place(old) : old.RestoreBounds;
             win.Left = at.Left; win.Top = at.Top; win.Width = at.Width; win.Height = at.Height;
             win.ShowInTaskbar = old.ShowInTaskbar;
             win.ShowActivated = old.ShowActivated;
@@ -239,7 +242,8 @@ namespace RestAura
             Find<CheckBox>("WithInstallers").IsChecked = installers;
             Find<CheckBox>("WithLock").IsChecked = locked;
             Status(said);
-            Navigate(page);
+            Navigate(page == "old" ? "clean" : page);
+            if (page == "old") Show("old");
             Application.Current.MainWindow = win;
             win.Show();
             optionsPage.ScrollToVerticalOffset(scrolled);
@@ -284,7 +288,8 @@ namespace RestAura
         // ---------- rendering ----------
         void Refresh()
         {
-            var s = section == "search" ? new Section("search", "نتائج البحث", "", "من كل الأقسام. دبل كليك على أي سطر للتفاصيل.")
+            var s = section == "old" ? new Section("old", "بقايا أشياء انحذفت من زمان", "", "هاد تخمين من الأسماء، فما علّمت إلا الاختصارات المكسورة. علّم اللي بتعرف إنك حذفته، واترك اللي مو متأكد منه.")
+                : section == "search" ? new Section("search", "نتائج البحث", "", "من كل الأقسام. دبل كليك على أي سطر للتفاصيل.")
                 : Sections.FirstOrDefault(x => x.Key == section);
             var extra = section == "clean" || section == "tools" || section == "options" || section == "about";
             Find<TextBlock>("PageTitle").Text = T(section == "clean" ? "تنظيف" : section == "tools" ? "أدوات" : section == "options" ? "الإعدادات" : section == "about" ? "حول" : s == null ? "الرئيسية" : s.Title);
@@ -301,9 +306,10 @@ namespace RestAura
                 Find<TextBlock>("SectionHint").Text = T(s.Hint);
                 var all = Find<TextBox>("FindAll").Text.Trim();
                 var list = items.Where(i => s.Key == "search" ? i.ShowName.IndexOf(all, StringComparison.OrdinalIgnoreCase) >= 0 : i.Section == s.Key).ToList();
+                if (s.Key == "old") list = old.ToList();
                 foreach (var i in list) SetAction(i);
                 // OrderBy keeps the scan order among equals.
-                list = list.OrderBy(Familiar.Rank).ToList();
+                if (s.Key != "old") list = list.OrderBy(Familiar.Rank).ToList();
                 var tucked = list.Count(Familiar.Hidden);
                 var more = Find<Button>("BtnAuto");
                 more.Visibility = tucked > 0 && s.Key != "search" ? Visibility.Visible : Visibility.Collapsed;
@@ -323,10 +329,12 @@ namespace RestAura
                 ShowAs(s.Key);
                 Find<ListBox>("List").ItemsSource = view;
             }
-            Find<Button>("BtnGo").Content = T(restoreDir == null ? "اعمل النسخة" : "رجّع المحدد");
-            Find<StackPanel>("LockOption").Visibility = Find<StackPanel>("InstallerOption").Visibility = restoreDir == null ? Visibility.Visible : Visibility.Collapsed;
+            Find<Button>("BtnToClean").Visibility = section == "old" ? Visibility.Visible : Visibility.Collapsed;
+            Find<Button>("BtnEssential").Visibility = section == "old" ? Visibility.Collapsed : Visibility.Visible;
+            Find<Button>("BtnGo").Content = T(section == "old" ? "امسح المحدد" : restoreDir == null ? "اعمل النسخة" : "رجّع المحدد");
+            Find<StackPanel>("LockOption").Visibility = Find<StackPanel>("InstallerOption").Visibility = restoreDir == null && section != "old" ? Visibility.Visible : Visibility.Collapsed;
             Find<Button>("BtnAddFolder").Visibility = section == "files" && restoreDir == null ? Visibility.Visible : Visibility.Collapsed;
-            Find<Button>("BtnRetry").Visibility = !busy && items.Any(i => i.Status.StartsWith("✗") && i.Get("ok") != "0") && restoreDir != null ? Visibility.Visible : Visibility.Collapsed;
+            Find<Button>("BtnRetry").Visibility = !busy && items.Any(i => i.Status.StartsWith("✗") && i.Get("ok") != "0") && restoreDir != null && section != "old" ? Visibility.Visible : Visibility.Collapsed;
             UpdateSummary();
             ShowBar();
         }
@@ -350,11 +358,13 @@ namespace RestAura
             else if (i.Kind == "folder" && backup) i.ActionText = "تصفّح";
             else if (i.Kind == "folder" && i.Get("rel") != null) i.ActionText = "ملفات منه";
             else i.ActionText = null;
+            if (i.Section == "old") i.ActionText = i.Kind == "oldkey" ? null : "افتح المجلد";
             i.ActionText = T(i.ActionText);
+            i.DropText = T(backup || i.Section == "old" ? Wipe.Short(i) : "شيله من القائمة بس");
         }
         void UpdateSummary()
         {
-            var chosen = items.Where(i => i.Selected && i.Section != "accounts").ToList();
+            var chosen = (section == "old" ? old : items).Where(i => i.Selected && i.Section != "accounts").ToList();
             var bytes = chosen.Where(i => i.Section != "games" && i.Size > 0).Sum(i => i.Size);
             if (section == "home") { BuildTiles(); BuildChart(); }
             Find<TextBlock>("Summary").Text = T("محدد " + chosen.Count + " عنصر") + (bytes > 0 ? " · " + Util.Human(bytes) : "");
@@ -387,6 +397,7 @@ namespace RestAura
             if (b == null) return;
             var i = b.DataContext as Item;
             if (i == null) return;
+            if (i.Section == "old") { if ((string)b.Tag == "drop") CleanOld(new List<Item> { i }); else OpenOld(i); return; }
             if ((string)b.Tag == "star") { ToggleStar(i); return; }
             if ((string)b.Tag == "drop") { AskRemove(i); return; }
             if ((string)b.Tag == "more") { Details(i); return; }
@@ -718,7 +729,8 @@ namespace RestAura
         void Go()
         {
             if (busy) return;
-            if (restoreDir == null) RunBackup(null);
+            if (section == "old") CleanOld(old.Where(i => i.Selected).ToList());
+            else if (restoreDir == null) RunBackup(null);
             else if (Ask("الوقت التقريبي: " + Safety.Minutes(items.Where(i => i.Selected && i.Section != "accounts")) + " دقيقة.\nرح ينرجع " + items.Count(i => i.Selected && i.Section != "accounts") + " عنصر على هالجهاز. سكّر البرامج المفتوحة.\nبدك تبلّش؟")) RunRestore();
         }
 
@@ -881,14 +893,14 @@ namespace RestAura
         // One window, or a few on top of each other.
         static void SavePicture(string file, params Window[] windows)
         {
-            var first = (FrameworkElement)windows[0].Content;
+            var first = Inside(windows[0]);
             var area = new Rect(0, 0, first.ActualWidth, first.ActualHeight);
             var picture = new DrawingVisual();
             using (var dc = picture.RenderOpen())
                 foreach (var w in windows)
                 {
                     dc.DrawRectangle(w.Background, null, area);
-                    dc.DrawRectangle(new VisualBrush((Visual)w.Content) { Stretch = Stretch.None }, null, area);
+                    dc.DrawRectangle(new VisualBrush(Inside(w)) { Stretch = Stretch.None }, null, area);
                 }
             var bmp = new RenderTargetBitmap((int)area.Width, (int)area.Height, 96, 96, PixelFormats.Pbgra32);
             bmp.Render(picture);
@@ -911,7 +923,7 @@ namespace RestAura
                 var n = 0;
                 foreach (Window w in app.Windows)
                 {
-                    var root = w.Content as FrameworkElement;
+                    var root = Inside(w);
                     if (root == null || !w.IsVisible || root.ActualWidth < 1) continue;
                     SavePicture(Path.Combine(Paths.TestRoot, name + "-" + n++ + ".png"), w);
                 }

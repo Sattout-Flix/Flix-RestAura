@@ -354,8 +354,11 @@
       <Setter Property="Opacity" Value="0"/>
       <Style.Triggers><DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"><Setter Property="Opacity" Value="1"/></DataTrigger></Style.Triggers>
     </Style>
+    <Style x:Key="MoreButton" TargetType="Button" BasedOn="{StaticResource Quiet}">
+      <Style.Triggers><DataTrigger Binding="{Binding Section}" Value="old"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+    </Style>
     <Style x:Key="StarButton" TargetType="Button" BasedOn="{StaticResource Quiet}">
-      <Style.Triggers><DataTrigger Binding="{Binding Marked}" Value="1"><Setter Property="Foreground" Value="{DynamicResource Accent}"/></DataTrigger></Style.Triggers>
+      <Style.Triggers><DataTrigger Binding="{Binding Section}" Value="old"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger><DataTrigger Binding="{Binding Marked}" Value="1"><Setter Property="Foreground" Value="{DynamicResource Accent}"/></DataTrigger></Style.Triggers>
     </Style>
 
     <Style x:Key="Row" TargetType="ListBoxItem">
@@ -603,8 +606,8 @@
     <DataTemplate x:Key="RowTemplate">
               <DockPanel>
                 <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" Margin="12,0,0,0"/>
-                <Button DockPanel.Dock="Right" Style="{StaticResource Quiet}" Tag="more" Content="&#xE712;" FontFamily="Segoe MDL2 Assets" ToolTip="تفاصيل وملاحظة" VerticalAlignment="Center"/>
-                <Button DockPanel.Dock="Right" Style="{StaticResource DropButton}" Tag="drop" ToolTip="احذفه" VerticalAlignment="Center">
+                <Button DockPanel.Dock="Right" Style="{StaticResource MoreButton}" Tag="more" Content="&#xE712;" FontFamily="Segoe MDL2 Assets" ToolTip="تفاصيل وملاحظة" VerticalAlignment="Center"/>
+                <Button DockPanel.Dock="Right" Style="{StaticResource DropButton}" Tag="drop" ToolTip="{Binding DropText}" VerticalAlignment="Center">
                   <Path Data="M1,3.500 H13 M4.500,3.500 V1.200 H9.500 V3.500 M2.500,3.500 L3.100,13 H10.900 L11.500,3.500" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                 </Button>
                 <Button DockPanel.Dock="Right" Style="{StaticResource StarButton}" Tag="star" Content="{Binding Star, Mode=OneWay}" FontFamily="Segoe MDL2 Assets" ToolTip="أساسي" VerticalAlignment="Center" Margin="10,0,0,0"/>
@@ -745,6 +748,7 @@
         <Grid.RowDefinitions>
           <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/>
         </Grid.RowDefinitions>
+        <Button x:Name="BtnToClean" Content="ارجع للتنظيف" HorizontalAlignment="Right" VerticalAlignment="Top" Panel.ZIndex="1" Visibility="Collapsed"/>
         <StackPanel Margin="0,0,0,14">
           <TextBlock x:Name="SectionTitle" FontSize="24" FontWeight="Bold"/>
           <TextBlock x:Name="SectionHint" Foreground="#A6AEBD" FontSize="14" TextWrapping="Wrap" MaxWidth="720" HorizontalAlignment="Left"/>

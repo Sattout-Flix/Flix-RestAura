@@ -56,7 +56,13 @@ namespace RestAura
                 var one = j;
                 var end = new StackPanel { Orientation = Orientation.Horizontal };
                 end.Children.Add(new TextBlock { Text = Util.Human(j.Size), VerticalAlignment = VerticalAlignment.Center, Foreground = Brush("#A6AEBD"), Margin = new Thickness(0, 0, 14, 0) });
-                var sw = new CheckBox { Style = (Style)win.Resources["Switch"], IsChecked = j.On && j.Running == null, IsEnabled = j.Running == null };
+                Button open = null;
+                open = Ghost(j.Bin ? "افتح السلة" : "افتح المجلد", () => OpenJunk(one, open));
+                open.Margin = new Thickness(0, 0, 14, 0);
+                open.Padding = new Thickness(12, 5, 12, 5);
+                open.FontSize = 13;
+                end.Children.Add(open);
+                var sw = new CheckBox { Style = (Style)win.Resources["Switch"], VerticalAlignment = VerticalAlignment.Center, IsChecked = j.On && j.Running == null, IsEnabled = j.Running == null };
                 System.Windows.Automation.AutomationProperties.SetName(sw, T(j.Title));
                 sw.Click += (s, e) => { one.On = sw.IsChecked == true; count(); };
                 end.Children.Add(sw);
@@ -88,12 +94,65 @@ namespace RestAura
             SetBusy(true);
             Find<ProgressBar>("Progress").IsIndeterminate = true;
             Overlay("عم أدوّر على البقايا", "");
-            List<Leftover> old = null;
-            Background(() => old = Orphans.Look(Working), () =>
+            List<Leftover> found = null;
+            Background(() => found = Orphans.Look(Working), () =>
             {
-                if (old.Count == 0) Say("✓ ما لقيت بقايا.");
-                else ChooseLeftovers("بقايا أشياء انحذفت من زمان", "هاد تخمين من الأسماء، فما علّمت إلا الاختصارات المكسورة. علّم اللي بتعرف إنك حذفته، واترك اللي مو متأكد منه.", old);
+                if (found.Count == 0) Say("✓ ما لقيت بقايا.");
+                else ShowOld(found);
             });
+        }
+
+        // They get a page like the programs have: search, order, all or none.
+        List<Item> old = new List<Item>();
+
+        void ShowOld(List<Leftover> found)
+        {
+            old = found.Select(l =>
+            {
+                var i = new Item("old", "old" + l.Kind, l.Path.Split('\\').Last(), (l.Kind == "key" ? "مفتاح بالريجستري" : l.Kind == "file" ? "اختصار" : "مجلد") + (l.Used != null ? " · آخر تغيير " + Plus.Ago(l.Used) : "") + " · \u202A" + l.Path + "\u202C") { Size = l.Size, Selected = l.Tick };
+                i.Data["path"] = l.Path;
+                if (l.Kind != "key") i.Data["at"] = l.Path;
+                return i;
+            }).ToList();
+            Watch(old);
+            Status("لقيت " + old.Count + " من البقايا");
+            Show("old");
+        }
+
+        static void OpenOld(Item i)
+        {
+            var path = i.Get("path");
+            if (i.Kind == "oldfolder") Util.Open(path);
+            else if (i.Kind == "oldfile") Util.Open(System.IO.Path.GetDirectoryName(path));
+        }
+
+        void CleanOld(List<Item> chosen)
+        {
+            if (busy || chosen.Count == 0) return;
+            var names = string.Join("\n", chosen.Take(8).Select(i => i.Name)) + (chosen.Count > 8 ? "\n..." : "");
+            if (!Ask("رح تنمسح هالبقايا (" + chosen.Count + "):\n" + names + "\n\nالمجلدات بتروح على سلة المحذوفات، والمفاتيح بينحفظ منها نسخة أول.\nبدك تكمّل؟")) return;
+            WipeLeftovers(chosen.Select(i => new Leftover { Kind = i.Kind.Substring(3), Path = i.Get("path") }).ToList(), failed => old.RemoveAll(i => chosen.Contains(i) && !failed.Contains(i.Get("path"))));
+        }
+
+        // Opens the folder of one kind; when it has a few of them, they are shown to choose from.
+        void OpenJunk(Junk j, Button from)
+        {
+            if (j.Bin) { Util.Open("shell:RecycleBinFolder"); return; }
+            var places = Cleaner.Places(j);
+            if (places.Count == 0) { Say("ما عاد في مجلد لأفتحه."); return; }
+            if (places.Count == 1) { Util.Open(places[0]); return; }
+            var list = new StackPanel();
+            var menu = new System.Windows.Controls.Primitives.Popup { PlacementTarget = from, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom, VerticalOffset = 6, StaysOpen = false, AllowsTransparency = true,
+                Child = new Border { Padding = new Thickness(6), CornerRadius = new CornerRadius(13), Background = Brush("#1B1F2A"), BorderBrush = Brush("#5D6880"), BorderThickness = new Thickness(1), MaxWidth = 620,
+                    Child = new ScrollViewer { Content = list, MaxHeight = 320, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } } };
+            foreach (var p in places)
+            {
+                var place = p;
+                var b = new Button { Style = (Style)win.Resources["MenuButton"], Content = new TextBlock { Text = place, FlowDirection = FlowDirection.LeftToRight, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis }, ToolTip = place };
+                b.Click += (s, e) => { menu.IsOpen = false; Util.Open(place); };
+                list.Children.Add(b);
+            }
+            menu.IsOpen = true;
         }
 
         void Working(string title)

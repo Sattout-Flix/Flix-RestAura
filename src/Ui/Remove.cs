@@ -22,7 +22,8 @@ namespace RestAura
                 if (Message(i.Name + "\n\n" + why, "trash", null, 1, "شيله من القائمة", "ارجع") == 0) Drop(i);
                 return;
             }
-            var answer = Message(i.Name + "\n\n" + plan, "trash", null, 2, "احذفه من الجهاز", "شيله من القائمة بس", "ارجع");
+            plan += "\n\n«شيله من القائمة بس» ما بيغيّر شي بالجهاز، بس ما بينحفظ بالنسخة.";
+            var answer = Message(i.Name + "\n\n" + plan, "trash", null, 2, i.Kind == "wifi" ? "انسَ الشبكة" : "احذفه من الجهاز", "شيله من القائمة بس", "ارجع");
             if (answer == 1) Drop(i);
             if (answer == 0) RemoveNow(i);
         }
@@ -83,13 +84,22 @@ namespace RestAura
             dialog.ShowDialog();
             var chosen = boxes.Where(b => b.IsChecked == true).Select(b => (Leftover)b.Tag).ToList();
             if (!clean || chosen.Count == 0) return;
+            WipeLeftovers(chosen, failed => { });
+        }
+
+        void WipeLeftovers(List<Leftover> chosen, Action<List<string>> then)
+        {
             Util.Cancel = false;
             SetBusy(true);
             Find<ProgressBar>("Progress").IsIndeterminate = true;
             Overlay("عم أمسح البقايا", "");
             List<string> failed = null;
             Background(() => failed = Wipe.Clean(chosen), () =>
-                Say(failed.Count == 0 ? "✓ انمسحت كل البقايا المحددة." : "⚠ في أشياء ما انمسحت، غالباً مفتوحة:\n" + string.Join("\n", failed)));
+            {
+                then(failed);
+                Refresh();
+                Say(failed.Count == 0 ? "✓ انمسحت كل البقايا المحددة." : "⚠ في أشياء ما انمسحت، غالباً مفتوحة:\n" + string.Join("\n", failed));
+            });
         }
     }
 }

@@ -18,7 +18,8 @@ namespace RestAura
         void ApplyZoom()
         {
             var z = Options.Zoom < 1 || Options.Zoom > 1.3 ? 1 : Options.Zoom;
-            ((FrameworkElement)win.Content).LayoutTransform = new ScaleTransform(z, z);
+            Inside(win).LayoutTransform = new ScaleTransform(z, z);
+            Fit(win);
         }
 
         // ---------- motion ----------
@@ -253,7 +254,7 @@ namespace RestAura
                 var item = RowAt(e.OriginalSource as DependencyObject);
                 if (item == null) return;
                 // The first click of a double click already flipped the row, so flip it back before opening.
-                if (e.ClickCount == 2) { item.Selected = !item.Selected; Details(item); return; }
+                if (e.ClickCount == 2) { item.Selected = !item.Selected; if (item.Section == "old") OpenOld(item); else Details(item); return; }
                 painting = !item.Selected;
                 item.Selected = painting.Value;
             };

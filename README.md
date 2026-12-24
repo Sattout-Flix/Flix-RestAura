@@ -94,7 +94,7 @@ Passwords and sign-ins are **not** saved: Windows encrypts them for one installa
 
 ## Remove completely
 
-Windows often removes a program and leaves half of it behind. Press the bin beside any program or game:
+Windows often removes a program and leaves half of it behind. Press the bin beside any program or game. Point at it first, and it says exactly what it will do, for a Wi-Fi network, a printer or a folder too:
 
 <p align="center"><img src="docs/readme/en/remove.png" alt="Asking before a program is removed" width="860"></p>
 
@@ -102,7 +102,7 @@ First its own uninstaller runs. Then RestAura looks for the folders, registry ke
 
 <p align="center"><img src="docs/readme/en/leftovers.png" alt="What a program left behind, with a tick for each" width="860"></p>
 
-**Removed something long ago?** *Leftovers of things removed long ago*, on the cleaning page, looks for folders, keys and shortcuts that belong to nothing on your computer any more, and tells you when each last changed. It is a guess from the names, so only broken shortcuts are ticked. The rest is up to you.
+**Removed something long ago?** *Leftovers of things removed long ago*, on the cleaning page, looks for folders, keys and shortcuts that belong to nothing on your computer any more, and lists them on a page of their own, with where each one is, how big it is and when it last changed. *Open the folder* shows you what is inside before you decide. It is a guess from the names, so only broken shortcuts are ticked. The rest is up to you.
 
 <p align="center"><img src="docs/readme/en/old.png" alt="Leftovers of programs and games that were removed long ago" width="860"></p>
 
@@ -120,7 +120,7 @@ Press *Look* and RestAura shows what can go, and how big it is:
 
 <p align="center"><img src="docs/readme/en/clean.png" alt="The cleaning page with the size of each kind" width="860"></p>
 
-Looking deletes nothing. Your sign-ins, bookmarks, passwords and downloaded songs stay, and the cache of a program that is open is left alone.
+*Open the folder* beside each kind takes you to its files. Looking deletes nothing. Your sign-ins, bookmarks, passwords and downloaded songs stay, and the cache of a program that is open is left alone.
 
 ## Tools
 

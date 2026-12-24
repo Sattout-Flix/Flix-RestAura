@@ -39,6 +39,7 @@ namespace RestAura
         [ScriptIgnore] public string ShowStatus { get { return Lang.T(status); } }
         [ScriptIgnore] public string SizeText { get { return size < 0 ? "" : Util.Human(size); } }
         [ScriptIgnore] public string ActionText { get; set; }
+        [ScriptIgnore] public string DropText { get; set; }   // what the bin beside it does
         [ScriptIgnore] public byte[] Icon { get { try { var s = Get("icon"); return s == null ? null : Convert.FromBase64String(s); } catch (FormatException) { return null; } } }
         [ScriptIgnore] public string IconVisibility { get { return Get("icon") == null ? "Collapsed" : "Visible"; } }
         // Drawn shape for anything that has no picture of its own.
@@ -81,7 +82,7 @@ namespace RestAura
         [ScriptIgnore] public string DriveSort { get { return Drive.Length == 0 ? "ZZ" : Drive; } }
         [ScriptIgnore] public string DriveTip { get { return Get("at"); } }
         // Hidden keeps its place, so the columns stay in line.
-        [ScriptIgnore] public string DriveVisibility { get { return Drive.Length > 0 ? "Visible" : Section == "programs" || Section == "games" ? "Hidden" : "Collapsed"; } }
+        [ScriptIgnore] public string DriveVisibility { get { return Drive.Length > 0 ? "Visible" : Section == "programs" || Section == "games" || Section == "old" ? "Hidden" : "Collapsed"; } }
         [ScriptIgnore] public string Marked { get { return Get("tag") == null ? "" : "1"; } }
         public void Changed() { Raise("Star"); Raise("Marked"); Raise("Line"); }
         // Latin names keep their brackets in place only when laid out left to right.

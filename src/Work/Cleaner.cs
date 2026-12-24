@@ -97,6 +97,17 @@ namespace RestAura
             }
         }
 
+        // The folders of this kind that are there and hold something.
+        public static List<string> Places(Junk j)
+        {
+            return j.Folders.Concat(j.Files.Where(File.Exists).Select(Path.GetDirectoryName)).Distinct(StringComparer.OrdinalIgnoreCase).Where(d =>
+            {
+                try { return Directory.Exists(d) && Directory.EnumerateFileSystemEntries(d).Any(); }
+                catch (UnauthorizedAccessException) { return true; }
+                catch (Exception) { return false; }
+            }).ToList();
+        }
+
         static IEnumerable<FileInfo> Of(Junk j)
         {
             var before = DateTime.UtcNow.AddDays(-j.Days);

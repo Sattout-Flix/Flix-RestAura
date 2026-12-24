@@ -28,11 +28,9 @@ namespace RestAura
                 // Exactly over the program.
                 box.Owner = win;
                 box.WindowStartupLocation = WindowStartupLocation.Manual;
-                var corner = new Point(win.Left, win.Top);
-                if (win.WindowState != WindowState.Normal)
-                    corner = PresentationSource.FromVisual(win).CompositionTarget.TransformFromDevice.Transform(win.PointToScreen(new Point(0, 0)));
-                box.Left = corner.X; box.Top = corner.Y;
-                box.Width = win.ActualWidth; box.Height = win.ActualHeight;
+                var place = Place(win);
+                box.Left = place.X; box.Top = place.Y;
+                box.Width = place.Width; box.Height = place.Height;
             }
 
             var head = new DockPanel { Margin = new Thickness(24, 16, 14, 6) };
@@ -53,7 +51,7 @@ namespace RestAura
             glow.SetResourceReference(Border.BackgroundProperty, "CardGlow");
             var shade = new Border { CornerRadius = new CornerRadius(22), Background = Brushes.Black, Margin = new Thickness(6, 14, 6, 0), Opacity = 0.5, Effect = new System.Windows.Media.Effects.BlurEffect { Radius = 40 } };
             var card = new Border { CornerRadius = new CornerRadius(22), Background = Brush("#12151D"), BorderBrush = Brush("#2A2E37"), BorderThickness = new Thickness(1), Child = glow };
-            var zoom = ((FrameworkElement)win.Content).LayoutTransform;
+            var zoom = Inside(win).LayoutTransform;
             var both = new Grid { Width = width, FlowDirection = Flow, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(24), LayoutTransform = zoom };
             if (height > 0) both.Height = Math.Min(height + 60, box.Height - 60);
             both.Children.Add(shade);

@@ -1,4 +1,18 @@
 {
+ "1.1.1": {
+  "ar": [
+   ["restart", "تكبير بدون رجفة", "تبقى القائمة ثابتة في مكانها وأنت تكبّر النافذة أو تصغّرها، من أي جهة."],
+   ["search", "صفحة للبقايا", "بقايا ما حذفته سابقًا صار لها صفحة كاملة مع بحث وترتيب، مثل البرامج."],
+   ["files", "افتح المجلد من التنظيف", "زر بجانب كل نوع يأخذك إلى مجلده لترى ما فيه قبل مسحه."],
+   ["trash", "الحذف صار أوضح", "ضع المؤشر على سلة المهملات لتعرف ماذا ستفعل بالضبط."]
+  ],
+  "en": [
+   ["restart", "Resizing without shaking", "The menu stays in its place while you make the window larger or smaller, from any side."],
+   ["search", "A page for leftovers", "What things you removed long ago left behind has a whole page now, with search and sorting, like the programs."],
+   ["files", "Open the folder while cleaning", "A button beside each kind takes you to its folder, so you can see what is in it before you delete it."],
+   ["trash", "Clearer removing", "Point at the bin to see exactly what it will do."]
+  ]
+ },
  "1.1.0": {
   "ar": [
    ["trash", "حذف من الجذور", "اضغط سلة المهملات بجانب أي برنامج أو لعبة: يعمل برنامج الإزالة الأصلي، ثم تظهر البقايا لتختار ما يُمسح منها."],

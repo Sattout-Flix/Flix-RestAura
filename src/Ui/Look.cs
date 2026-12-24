@@ -6,6 +6,9 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Documents;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -365,42 +368,184 @@ namespace RestAura
                 catch (Exception) { }
             };
             // After the window's own handler, which has to be asked second.
-            EventHandler shown = null;
-            it.ContentRendered += shown = (s, e) =>
+            it.SourceInitialized += (s, e) =>
             {
-                it.ContentRendered -= shown;   // new content raises it again
-                var source = HwndSource.FromHwnd(new WindowInteropHelper(it).Handle);
-                if (source != null) source.AddHook(HoldStill);
+                if (it.ResizeMode != ResizeMode.CanResize) return;   // the setup keeps its size
+                var window = new WindowInteropHelper(it).Handle;
+                HwndSource.FromHwnd(window).AddHook((IntPtr h, int message, IntPtr w, IntPtr l, ref bool handled) => HoldStill(it, h, message, w, l, ref handled));
+                SetWindowPos(window, IntPtr.Zero, 0, 0, 0, 0, 0x37);   // only its frame is asked for again
+                if (!Lang.English) OwnPicture.Make(it, window, OnKey);
+                Fit(it);
             };
         }
 
         [StructLayout(LayoutKind.Sequential)]
         struct Edges { public int Left, Top, Right, Bottom; }
 
-        bool sizing;
+        [DllImport("user32.dll")]
+        static extern bool GetWindowRect(IntPtr window, out Edges edges);
+        [DllImport("user32.dll")]
+        static extern bool GetClientRect(IntPtr window, out Edges edges);
+        [DllImport("user32.dll")]
+        static extern bool IsIconic(IntPtr window);
+        [DllImport("user32.dll")]
+        static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int wide, int high, uint how);
 
-        // While an edge is dragged, Windows shows the old picture for a moment before the new one is drawn. It has to stay
-        // against the side the menu is on (the right one in Arabic), or everything shakes.
-        IntPtr HoldStill(IntPtr window, int message, IntPtr w, IntPtr l, ref bool handled)
+        // While an edge is dragged, the page is a little slower than the edge, and Windows shows its last picture until then:
+        // everything shakes. So, as in Flix Desk, the inside of the window is as large as the largest screen. It begins on the
+        // side the menu is on (the right one in Arabic) and reaches out of sight on the other: its size stays the same,
+        // and only the page in it is given the size that is seen.
+        IntPtr HoldStill(Window it, IntPtr window, int message, IntPtr w, IntPtr l, ref bool handled)
         {
-            if (message == 0x231) sizing = true;          // WM_ENTERSIZEMOVE
-            else if (message == 0x232) sizing = false;    // WM_EXITSIZEMOVE
-            else if (message == 0x83 && sizing && w != IntPtr.Zero)   // WM_NCCALCSIZE: the new window, the old window, the old inside
+            if (message == 0x83 && w != IntPtr.Zero && !IsIconic(window))   // WM_NCCALCSIZE
             {
-                var size = Marshal.SizeOf(typeof(Edges));
-                var now = (Edges)Marshal.PtrToStructure(l, typeof(Edges));
-                var old = (Edges)Marshal.PtrToStructure(l + 2 * size, typeof(Edges));
-                int wide = Math.Min(now.Right - now.Left, old.Right - old.Left), high = Math.Min(now.Bottom - now.Top, old.Bottom - old.Top);
-                var to = new Edges { Left = Lang.English ? now.Left : now.Right - wide, Top = now.Top, Bottom = now.Top + high };
-                var from = new Edges { Left = Lang.English ? old.Left : old.Right - wide, Top = old.Top, Bottom = old.Top + high };
-                to.Right = to.Left + wide;
-                from.Right = from.Left + wide;
-                Marshal.StructureToPtr(to, l + size, false);
-                Marshal.StructureToPtr(from, l + 2 * size, false);
+                var inside = (Edges)Marshal.PtrToStructure(l, typeof(Edges));
+                var screens = System.Windows.Forms.Screen.AllScreens;
+                int wide = Math.Max(inside.Right - inside.Left, screens.Max(s => s.Bounds.Width) + 32), high = Math.Max(inside.Bottom - inside.Top, screens.Max(s => s.Bounds.Height) + 32);
+                if (Lang.English) inside.Right = inside.Left + wide; else inside.Left = inside.Right - wide;
+                inside.Bottom = inside.Top + high;
+                Marshal.StructureToPtr(inside, l, false);
                 handled = true;
-                return (IntPtr)0x400;   // WVR_VALIDRECTS
+            }
+            else if (message == 0x84)   // WM_NCHITTEST: Windows' own answer counts from the inside, which begins elsewhere now
+            {
+                handled = true;
+                return (IntPtr)Under(it, window, (short)((long)l & 0xFFFF), (short)(((long)l >> 16) & 0xFFFF));
+            }
+            else if (message == 0x47) Fit(it);   // WM_WINDOWPOSCHANGED
+            else if (message == 0x07 && it.Tag is OwnPicture)   // WM_SETFOCUS: the keys go to the page
+            {
+                SetFocus(((OwnPicture)it.Tag).Source.Handle);
+                handled = true;
             }
             return IntPtr.Zero;
+        }
+
+        // The place of the window on the screen, in the units of the page.
+        static Rect Place(Window it)
+        {
+            Edges e;
+            var source = PresentationSource.FromVisual(it) as HwndSource;
+            if (source == null || !GetWindowRect(source.Handle, out e)) return new Rect(it.Left, it.Top, it.ActualWidth, it.ActualHeight);
+            var by = source.CompositionTarget.TransformFromDevice;
+            return new Rect(by.Transform(new Point(e.Left, e.Top)), by.Transform(new Point(e.Right, e.Bottom)));
+        }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        static extern IntPtr CreateWindowEx(uint more, string kind, string name, uint style, int x, int y, int wide, int high, IntPtr parent, IntPtr menu, IntPtr module, IntPtr extra);
+        [DllImport("user32.dll")]
+        static extern bool SetLayeredWindowAttributes(IntPtr window, uint color, byte solid, uint how);
+        [DllImport("user32.dll")]
+        static extern bool DestroyWindow(IntPtr window);
+        [DllImport("user32.dll")]
+        static extern IntPtr SetFocus(IntPtr window);
+
+        // What is drawn in a window.
+        static FrameworkElement Inside(Window it)
+        {
+            var own = it.Tag as OwnPicture;
+            return own != null ? own.Page : it.Content as FrameworkElement;
+        }
+
+        // Windows keeps the last picture of a window on the left while its size changes, so a menu on the right would jump
+        // until the next one. In Arabic the page therefore lives in a window inside this one, with a picture of its own
+        // that never changes its size: it goes where the right edge goes.
+        class OwnPicture
+        {
+            public FrameworkElement Page;
+            public HwndSource Source;
+            IntPtr middle;   // WPF doesn't let its own window have such a picture, so a plain one around it has it
+            Edges size;
+
+            public static void Make(Window it, IntPtr window, KeyEventHandler keys)
+            {
+                Edges inside;
+                GetClientRect(window, out inside);
+                var middle = CreateWindowEx(0x80000, "Static", "", 0x52000000, 0, 0, inside.Right, inside.Bottom, window, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+                if (middle == IntPtr.Zero) return;   // then it shakes a little, and everything else works
+                if (!SetLayeredWindowAttributes(middle, 0, 255, 2)) { DestroyWindow(middle); return; }
+                var own = new OwnPicture { Page = (FrameworkElement)it.Content, middle = middle, size = inside };
+                it.Content = null;
+                // Everything the page had from the window.
+                var around = new Grid { Resources = new ResourceDictionary() };
+                around.Resources.MergedDictionaries.Add(it.Resources);
+                NameScope.SetNameScope(around, NameScope.GetNameScope(it));
+                foreach (var p in new[] { Tuple.Create(Panel.BackgroundProperty, Control.BackgroundProperty), Tuple.Create(TextElement.FontFamilyProperty, Control.FontFamilyProperty),
+                    Tuple.Create(TextElement.FontSizeProperty, Control.FontSizeProperty), Tuple.Create(TextElement.ForegroundProperty, Control.ForegroundProperty),
+                    Tuple.Create(TextOptions.TextFormattingModeProperty, TextOptions.TextFormattingModeProperty), Tuple.Create(FrameworkElement.UseLayoutRoundingProperty, FrameworkElement.UseLayoutRoundingProperty) })
+                    around.SetBinding(p.Item1, new Binding { Source = it, Path = new PropertyPath(p.Item2) });
+                around.Children.Add(own.Page);
+                around.PreviewKeyDown += keys;
+                own.Source = new HwndSource(new HwndSourceParameters("page", inside.Right, inside.Bottom) { ParentWindow = middle, WindowStyle = 0x50000000, PositionX = 0, PositionY = 0, TreatAsInputRoot = true });
+                own.Source.RootVisual = around;
+                own.Source.AddHook((IntPtr h, int message, IntPtr w, IntPtr l, ref bool handled) =>
+                {
+                    // The edges and the bar belong to the window around it.
+                    if (message != 0x84 || Under(it, window, (short)((long)l & 0xFFFF), (short)(((long)l >> 16) & 0xFFFF)) == 1) return IntPtr.Zero;
+                    handled = true;
+                    return (IntPtr)(-1);
+                });
+                it.Tag = own;
+                it.Closed += (s, e) => own.Source.Dispose();
+            }
+
+            // The inside changes with the screens only.
+            public void Follow(IntPtr window)
+            {
+                Edges now;
+                GetClientRect(window, out now);
+                if (now.Right == size.Right && now.Bottom == size.Bottom) return;
+                size = now;
+                SetWindowPos(middle, IntPtr.Zero, 0, 0, now.Right, now.Bottom, 0x14);
+                SetWindowPos(Source.Handle, IntPtr.Zero, 0, 0, now.Right, now.Bottom, 0x14);
+            }
+        }
+
+        static void Fit(Window it)
+        {
+            var page = Inside(it);
+            var source = PresentationSource.FromVisual(it) as HwndSource;
+            if (page == null || source == null || IsIconic(source.Handle)) return;
+            var own = it.Tag as OwnPicture;
+            if (own != null) own.Follow(source.Handle);
+            var seen = Place(it);
+            var zoom = page.LayoutTransform.Value.M11;
+            // WPF only knows the size the window began with, so the page is put in its place here, with room to spare.
+            Edges inside;
+            GetClientRect(source.Handle, out inside);
+            var before = Lang.English ? 0 : Math.Max(0, inside.Right * source.CompositionTarget.TransformFromDevice.M11 - seen.Width);
+            page.HorizontalAlignment = HorizontalAlignment.Left;
+            page.VerticalAlignment = VerticalAlignment.Top;
+            page.Margin = new Thickness(before, 0, -20000, -20000);
+            var back = it.Background as SolidColorBrush;
+            if (back != null) source.CompositionTarget.BackgroundColor = back.Color;
+            page.Width = seen.Width / zoom;
+            page.Height = seen.Height / zoom;
+        }
+
+        // What the mouse is on: an edge to drag, the bar that moves the window, or the page.
+        static int Under(Window it, IntPtr window, int x, int y)
+        {
+            Edges e;
+            var page = Inside(it);
+            var source = PresentationSource.FromVisual(it);
+            if (page == null || source == null || !GetWindowRect(window, out e)) return 1;
+            var one = source.CompositionTarget.TransformToDevice.M11;
+            if (it.WindowState == WindowState.Normal)
+            {
+                var edge = 6 * one;
+                int across = x < e.Left + edge ? 1 : x >= e.Right - edge ? 2 : 0, down = y < e.Top + edge ? 3 : y >= e.Bottom - edge ? 6 : 0;
+                if (across + down > 0) return 9 + across + down;   // HTLEFT is 10, HTTOP 12, HTBOTTOM 15
+            }
+            if (y >= e.Top + 44 * one) return 1;
+            var on = page.InputHitTest(page.PointFromScreen(new Point(x, y))) as DependencyObject;
+            while (on != null && on != page)
+            {
+                var input = on as IInputElement;
+                if (input != null && System.Windows.Shell.WindowChrome.GetIsHitTestVisibleInChrome(input)) return 1;
+                on = on is Visual ? VisualTreeHelper.GetParent(on) : LogicalTreeHelper.GetParent(on);
+            }
+            return 2;
         }
 
         List<RadioButton> NavButtons()
