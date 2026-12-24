@@ -22,6 +22,24 @@ namespace RestAura
             }
         }
 
+        // .ico files may hold PNG pictures, which the Icon class draws as noise. Null when the picture for 32 pixels is an ordinary one.
+        static string FromPngInside(string path)
+        {
+            var b = File.ReadAllBytes(path);
+            int best = -1, width = 0;
+            for (var i = 0; i < BitConverter.ToUInt16(b, 4); i++)
+            {
+                var at = 6 + 16 * i;
+                var w = b[at] == 0 ? 256 : b[at];
+                if (best < 0 || (width < 32 ? w > width : w >= 32 && w < width)) { best = at; width = w; }
+            }
+            if (best < 0) return null;
+            int size = BitConverter.ToInt32(b, best + 8), from = BitConverter.ToInt32(b, best + 12);
+            if (b[from] != 0x89 || b[from + 1] != 0x50) return null;
+            using (var ms = new MemoryStream(b, from, size))
+            using (var image = Image.FromStream(ms)) return Encode(image);
+        }
+
         // DisplayIcon values look like "C:\app\app.exe,0".
         public static string FromProgram(string value)
         {
@@ -32,6 +50,11 @@ namespace RestAura
                 if (!File.Exists(path) || path.StartsWith(@"\\")) return null;
                 if (path.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
                     using (var image = Image.FromFile(path)) return Encode(image);
+                if (path.EndsWith(".ico", StringComparison.OrdinalIgnoreCase))
+                {
+                    var inside = FromPngInside(path);
+                    if (inside != null) return inside;
+                }
                 using (var icon = path.EndsWith(".ico", StringComparison.OrdinalIgnoreCase) ? new Icon(path, 32, 32) : Icon.ExtractAssociatedIcon(path))
                 using (var bmp = icon.ToBitmap()) return Encode(bmp);
             }

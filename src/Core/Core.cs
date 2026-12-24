@@ -30,9 +30,12 @@ namespace RestAura
         public bool Selected { get { return selected; } set { if (selected != value) { selected = value; Raise("Selected"); } } }
         public string Status { get { return status; } set { status = value; Raise("Status"); Raise("ShowStatus"); } }
 
+        // In a line of Arabic, the bracket that ends "Brave (Default)" would jump to its other side.
+        static string Closed(string s) { return s.Length > 1 && s[s.Length - 1] == ')' && s[s.Length - 2] < 128 ? s + "\u200E" : s; }
+
         // What the person reads. The saved words stay as they are.
-        [ScriptIgnore] public string ShowName { get { return Lang.T(Name ?? ""); } }
-        [ScriptIgnore] public string ShowInfo { get { return Lang.T(Info ?? ""); } }
+        [ScriptIgnore] public string ShowName { get { return Closed(Lang.T(Name ?? "")); } }
+        [ScriptIgnore] public string ShowInfo { get { return Closed(Lang.T(Info ?? "")); } }
         [ScriptIgnore] public string ShowStatus { get { return Lang.T(status); } }
         [ScriptIgnore] public string SizeText { get { return size < 0 ? "" : Util.Human(size); } }
         [ScriptIgnore] public string ActionText { get; set; }
