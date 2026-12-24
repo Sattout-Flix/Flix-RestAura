@@ -1,4 +1,12 @@
 {
+ "1.1.3": {
+  "ar": [
+   ["restart", "تكبير ثابت بالعربية", "تبقى القائمة في مكانها وأنت تسحب النافذة من أي جهة، ولا يبقى جزء أسود بعدها."]
+  ],
+  "en": [
+   ["restart", "Steady resizing in Arabic", "The menu stays in its place while you drag the window from any side, and no part stays black afterwards."]
+  ]
+ },
  "1.1.2": {
   "ar": [
    ["restart", "لا سواد عند التكبير", "كان جزء من النافذة يبقى أسود أحيانًا بعد سحبها من اليسار. قد تهتز القائمة قليلًا بالعربية أثناء السحب، ونعمل على ذلك."],

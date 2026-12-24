@@ -377,6 +377,7 @@ namespace RestAura
                 var window = new WindowInteropHelper(it).Handle;
                 HwndSource.FromHwnd(window).AddHook((IntPtr h, int message, IntPtr w, IntPtr l, ref bool handled) => HoldStill(it, h, message, w, l, ref handled));
                 SetWindowPos(window, IntPtr.Zero, 0, 0, 0, 0, 0x37);   // only its frame is asked for again
+                if (!Lang.English) OwnPicture.Make(it, window, OnKey);
                 Fit(it);
             };
         }
@@ -415,6 +416,11 @@ namespace RestAura
                 return (IntPtr)Under(it, window, (short)((long)l & 0xFFFF), (short)(((long)l >> 16) & 0xFFFF));
             }
             else if (message == 0x47) Fit(it);   // WM_WINDOWPOSCHANGED
+            else if (message == 0x07 && it.Tag is OwnPicture)   // WM_SETFOCUS: the keys go to the page
+            {
+                SetFocus(((OwnPicture)it.Tag).Source.Handle);
+                handled = true;
+            }
             return IntPtr.Zero;
         }
 
@@ -428,10 +434,81 @@ namespace RestAura
             return new Rect(by.Transform(new Point(e.Left, e.Top)), by.Transform(new Point(e.Right, e.Bottom)));
         }
 
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        static extern IntPtr CreateWindowEx(uint more, string kind, string name, uint style, int x, int y, int wide, int high, IntPtr parent, IntPtr menu, IntPtr module, IntPtr extra);
+        [DllImport("user32.dll")]
+        static extern bool SetLayeredWindowAttributes(IntPtr window, uint color, byte solid, uint how);
+        [DllImport("user32.dll")]
+        static extern bool DestroyWindow(IntPtr window);
+        [DllImport("user32.dll")]
+        static extern IntPtr SetFocus(IntPtr window);
+
         // What is drawn in a window.
         static FrameworkElement Inside(Window it)
         {
-            return it.Content as FrameworkElement;
+            var own = it.Tag as OwnPicture;
+            return own != null ? own.Page : it.Content as FrameworkElement;
+        }
+
+        // Windows keeps the last picture of a window on the left while its size changes, so a menu on the right would jump
+        // until the next one. In Arabic the page therefore lives in a window inside this one, with a picture of its own
+        // that never changes its size: it goes where the right edge goes.
+        class OwnPicture
+        {
+            public FrameworkElement Page;
+            public HwndSource Source;
+            IntPtr middle;   // WPF doesn't let its own window have such a picture, so a plain one around it has it
+            Edges size;
+
+            public static void Make(Window it, IntPtr window, KeyEventHandler keys)
+            {
+                Edges inside;
+                GetClientRect(window, out inside);
+                var middle = CreateWindowEx(0x80000, "Static", "", 0x52000000, 0, 0, inside.Right, inside.Bottom, window, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+                if (middle == IntPtr.Zero) return;   // then it shakes a little, and everything else works
+                if (!SetLayeredWindowAttributes(middle, 0, 255, 2)) { DestroyWindow(middle); return; }
+                var own = new OwnPicture { Page = (FrameworkElement)it.Content, middle = middle, size = inside };
+                it.Content = null;
+                // Everything the page had from the window.
+                var around = new Grid { Resources = new ResourceDictionary() };
+                around.Resources.MergedDictionaries.Add(it.Resources);
+                NameScope.SetNameScope(around, NameScope.GetNameScope(it));
+                foreach (var p in new[] { Tuple.Create(Panel.BackgroundProperty, Control.BackgroundProperty), Tuple.Create(TextElement.FontFamilyProperty, Control.FontFamilyProperty),
+                    Tuple.Create(TextElement.FontSizeProperty, Control.FontSizeProperty), Tuple.Create(TextElement.ForegroundProperty, Control.ForegroundProperty),
+                    Tuple.Create(TextOptions.TextFormattingModeProperty, TextOptions.TextFormattingModeProperty), Tuple.Create(FrameworkElement.UseLayoutRoundingProperty, FrameworkElement.UseLayoutRoundingProperty) })
+                    around.SetBinding(p.Item1, new Binding { Source = it, Path = new PropertyPath(p.Item2) });
+                around.Children.Add(own.Page);
+                around.PreviewKeyDown += keys;
+                own.Source = new HwndSource(new HwndSourceParameters("page", inside.Right, inside.Bottom) { ParentWindow = middle, WindowStyle = 0x50000000, PositionX = 0, PositionY = 0, TreatAsInputRoot = true });
+                own.Source.RootVisual = around;
+                own.Source.AddHook((IntPtr h, int message, IntPtr w, IntPtr l, ref bool handled) =>
+                {
+                    // The edges and the bar belong to the window around it.
+                    if (message != 0x84 || Under(it, window, (short)((long)l & 0xFFFF), (short)(((long)l >> 16) & 0xFFFF)) == 1) return IntPtr.Zero;
+                    handled = true;
+                    return (IntPtr)(-1);
+                });
+                it.Tag = own;
+                it.Closed += (s, e) => own.Source.Dispose();
+            }
+
+            // The inside changes with the screens only.
+            public void Follow(IntPtr window)
+            {
+                Edges now;
+                GetClientRect(window, out now);
+                if (now.Right == size.Right && now.Bottom == size.Bottom)
+                {
+                    // Neither of the two changes, so Windows goes on with the part of them that was seen before, and the rest
+                    // stays black. Asked for their frames again, it looks at how much is seen now.
+                    SetWindowPos(middle, IntPtr.Zero, 0, 0, 0, 0, 0x37);
+                    SetWindowPos(Source.Handle, IntPtr.Zero, 0, 0, 0, 0, 0x37);
+                    return;
+                }
+                size = now;
+                SetWindowPos(middle, IntPtr.Zero, 0, 0, now.Right, now.Bottom, 0x14);
+                SetWindowPos(Source.Handle, IntPtr.Zero, 0, 0, now.Right, now.Bottom, 0x14);
+            }
         }
 
         static void Fit(Window it)
@@ -439,6 +516,8 @@ namespace RestAura
             var page = Inside(it);
             var source = PresentationSource.FromVisual(it) as HwndSource;
             if (page == null || source == null || IsIconic(source.Handle)) return;
+            var own = it.Tag as OwnPicture;
+            if (own != null) own.Follow(source.Handle);
             var seen = Place(it);
             var zoom = page.LayoutTransform.Value.M11;
             // WPF only knows the size the window began with, so the page is put in its place here, with room to spare.
