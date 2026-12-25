@@ -162,7 +162,8 @@ namespace RestAura
 
             BuildAbout();
             BuildClean();
-            foreach (var page in new[] { toolsPage, optionsPage, aboutPage, cleanPage }) { Grid.SetRow(page, 1); content.Children.Add(page); }
+            BuildGuard();
+            foreach (var page in new[] { toolsPage, optionsPage, aboutPage, cleanPage, guardPage }) { Grid.SetRow(page, 1); content.Children.Add(page); }
             // The waiting screen covers them.
             Panel.SetZIndex(Find<Border>("Overlay"), 10);
         }

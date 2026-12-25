@@ -1,4 +1,14 @@
 {
+ "1.1.7": {
+  "ar": [
+   ["restart", "صفحة فحص الحماية", "فحص سريع وكامل ولمجلد عبر Microsoft Defender، وتحديث التعريفات، وعرض التهديدات، وإيقاف الحماية الفورية وتشغيلها."],
+   ["offline", "مراجعة بدء التشغيل", "اعرف ما يبدأ مع ويندوز، وافتح مكانه أو أزله من بدء التشغيل."]
+  ],
+  "en": [
+   ["restart", "A Protection scan page", "Quick, full and folder scans with Microsoft Defender, definition updates, the threats it found, and real-time protection off and on."],
+   ["offline", "Startup review", "See what starts with Windows, open where it is or take it out of startup."]
+  ]
+ },
  "1.1.6": {
   "ar": [
    ["restart", "أزرار مرتّبة", "أزرار النوافذ المنبثقة صارت محاذاتها أنظف، وأُزيل زر «رجوع» من نافذة الحذف: أغلقها من ✕ أو Esc."]

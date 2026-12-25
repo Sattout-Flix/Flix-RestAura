@@ -18,7 +18,7 @@ using WinForms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("RestAura")]
 [assembly: AssemblyProduct("RestAura")]
-[assembly: AssemblyVersion("1.1.6.0")]
+[assembly: AssemblyVersion("1.1.7.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace RestAura
@@ -134,6 +134,7 @@ namespace RestAura
             AddNav(nav, "home", "الرئيسية", true);
             foreach (var s in Sections) AddNav(nav, s.Key, s.Title, false);
             AddNav(nav, "clean", "تنظيف", false);
+            AddNav(nav, "guard", "فحص الحماية", false);
             AddNav(nav, "tools", "أدوات", false);
             AddNav(nav, "options", "الإعدادات", false);
             AddNav(nav, "about", "حول", false);
@@ -286,9 +287,10 @@ namespace RestAura
             Find<TextBox>("Search").Text = "";
             Find<TextBox>("FindAll").Text = "";
             Refresh();
-            var page = key == "tools" ? (FrameworkElement)toolsPage : key == "options" ? optionsPage : key == "about" ? aboutPage : key == "clean" ? cleanPage
+            var page = key == "tools" ? (FrameworkElement)toolsPage : key == "options" ? optionsPage : key == "about" ? aboutPage : key == "clean" ? cleanPage : key == "guard" ? guardPage
                 : key == "home" ? (FrameworkElement)Find<ScrollViewer>("HomePage") : Find<Grid>("ListPage");
             Enter(page);
+            if (key == "guard") LookAtGuard();
         }
 
         // ---------- rendering ----------
@@ -297,10 +299,11 @@ namespace RestAura
             var s = section == "old" ? new Section("old", "بقايا أشياء انحذفت من زمان", "", "هاد تخمين من الأسماء، فما علّمت إلا الاختصارات المكسورة. علّم اللي بتعرف إنك حذفته، واترك اللي مو متأكد منه.")
                 : section == "search" ? new Section("search", "نتائج البحث", "", "من كل الأقسام. دبل كليك على أي سطر للتفاصيل.")
                 : Sections.FirstOrDefault(x => x.Key == section);
-            var extra = section == "clean" || section == "tools" || section == "options" || section == "about";
-            Find<TextBlock>("PageTitle").Text = T(section == "clean" ? "تنظيف" : section == "tools" ? "أدوات" : section == "options" ? "الإعدادات" : section == "about" ? "حول" : s == null ? "الرئيسية" : s.Title);
+            var extra = section == "guard" || section == "clean" || section == "tools" || section == "options" || section == "about";
+            Find<TextBlock>("PageTitle").Text = T(section == "guard" ? "فحص الحماية" : section == "clean" ? "تنظيف" : section == "tools" ? "أدوات" : section == "options" ? "الإعدادات" : section == "about" ? "حول" : s == null ? "الرئيسية" : s.Title);
             toolsPage.Visibility = section == "tools" ? Visibility.Visible : Visibility.Collapsed;
             cleanPage.Visibility = section == "clean" ? Visibility.Visible : Visibility.Collapsed;
+            guardPage.Visibility = section == "guard" ? Visibility.Visible : Visibility.Collapsed;
             aboutPage.Visibility = section == "about" ? Visibility.Visible : Visibility.Collapsed;
             optionsPage.Visibility = section == "options" ? Visibility.Visible : Visibility.Collapsed;
             Find<ScrollViewer>("HomePage").Visibility = s == null && !extra ? Visibility.Visible : Visibility.Collapsed;
@@ -349,7 +352,7 @@ namespace RestAura
         // What is selected only matters beside the lists. While something runs, its progress shows everywhere.
         void ShowBar()
         {
-            var quiet = section == "clean" || section == "tools" || section == "options" || section == "about";
+            var quiet = section == "guard" || section == "clean" || section == "tools" || section == "options" || section == "about";
             Find<Border>("ActionBar").Visibility = quiet && !busy ? Visibility.Collapsed : Visibility.Visible;
         }
 
@@ -954,7 +957,7 @@ namespace RestAura
             }
             File.WriteAllText(Path.Combine(outDir, "auto.txt"), string.Join("\r\n", items.Where(i => i.Get("auto") != null).Select(i => i.Section + ": " + i.Name)), System.Text.Encoding.UTF8);
             File.WriteAllText(Path.Combine(outDir, "scan.txt"), "items: " + items.Count + "  log: " + Find<TextBlock>("Log").Text + "\r\n" + string.Join("\r\n", items.GroupBy(i => i.Section).Select(g => g.Key + ": " + g.Count(i => i.Get("icon") != null) + "/" + g.Count() + " real  without: " + string.Join(", ", g.Where(i => i.Get("icon") == null).Select(i => i.Name).Take(12)))), System.Text.Encoding.UTF8);
-            foreach (var key in new[] { "home", "programs", "games", "browser", "more", "clean", "tools", "options", "about", "tiles", "finish", "settingstiles", "appsettings" })
+            foreach (var key in new[] { "home", "programs", "games", "browser", "more", "clean", "guard", "tools", "options", "about", "tiles", "finish", "settingstiles", "appsettings" })
             {
                 if (key == "settingstiles") { HideOverlay(); Navigate("drivers"); if (!Options.Tiles.Contains("drivers")) Options.Tiles.Add("drivers"); }
                 else if (key == "tiles") { Navigate("programs"); if (!Options.Tiles.Contains("programs")) Options.Tiles.Add("programs"); }
