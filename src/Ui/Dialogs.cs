@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -87,7 +88,11 @@ namespace RestAura
                 MaxHeight = 320, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, LineHeight = 24 }
             });
-            var row = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 20, 0, 0) };
+            // Short buttons stand side by side in the middle. When their words don't fit on a line, they stand under
+            // each other, all as wide as the card.
+            var stack = buttons.Length > 2 || buttons.Sum(b => T(b).Length) > 40;
+            var row = stack ? (Panel)new StackPanel() : new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center };
+            row.Margin = new Thickness(0, 20, 0, 0);
             panel.Children.Add(row);
             var box = Dialog("RestAura", 440, 0, panel);
             if (over != null) box.Owner = over;
@@ -95,7 +100,7 @@ namespace RestAura
             for (var i = 0; i < buttons.Length; i++)
             {
                 var n = i;
-                var b = new Button { Content = T(buttons[i]), MinWidth = 104, Margin = new Thickness(5, 0, 5, 6) };
+                var b = new Button { Content = T(buttons[i]), MinWidth = 104, Margin = stack ? new Thickness(5, 0, 5, 8) : new Thickness(5, 0, 5, 6) };
                 if (i == 0) b.Style = (Style)win.Resources["Primary"];
                 b.Click += (s, e) => { answer = n; box.Close(); };
                 if (i == focus) box.Loaded += (s, e) => b.Focus();

@@ -23,7 +23,8 @@ namespace RestAura
                 return;
             }
             plan += "\n\n«شيله من القائمة بس» ما بيغيّر شي بالجهاز، بس ما بينحفظ بالنسخة.";
-            var answer = Message(i.Name + "\n\n" + plan, "trash", null, 2, i.Kind == "wifi" ? "انسَ الشبكة" : "احذفه من الجهاز", "شيله من القائمة بس", "ارجع");
+            // No button has the focus: Enter alone removes nothing. The X, Esc and a press beside the card leave it all as it is.
+            var answer = Message(i.Name + "\n\n" + plan, "trash", null, -1, i.Kind == "wifi" ? "انسَ الشبكة" : "احذفه من الجهاز", "شيله من القائمة بس");
             if (answer == 1) Drop(i);
             if (answer == 0) RemoveNow(i);
         }

@@ -1,4 +1,12 @@
 {
+ "1.1.6": {
+  "ar": [
+   ["restart", "أزرار مرتّبة", "أزرار النوافذ المنبثقة صارت محاذاتها أنظف، وأُزيل زر «رجوع» من نافذة الحذف: أغلقها من ✕ أو Esc."]
+  ],
+  "en": [
+   ["restart", "Tidier buttons", "The buttons of the pop-ups line up better, and the removal window has no Go back button any more: close it with the X or Esc."]
+  ]
+ },
  "1.1.5": {
   "ar": [
    ["restart", "تنظيف الذاكرة", "زر جديد في صفحة «تنظيف» يستعيد الذاكرة التي تحجزها البرامج دون إغلاق أي منها. المفعول مؤقت."]
