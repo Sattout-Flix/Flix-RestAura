@@ -17,6 +17,7 @@ namespace RestAura
         {
             var page = new StackPanel();
             PageHead(page, "تنظيف", "كاش وملفات مؤقتة بترجع لحالها إذا لزمت. بيفحص أول، وما بينمسح شي قبل ما تختار.");
+            Row(page, "drivers", "تنظيف الرام", "بيرجّع الذاكرة اللي البرامج حاجزتها، بدون ما يسكّر شي. المفعول مؤقت", Ghost("نظّف الرام", CleanMemory));
             cleanList = new StackPanel();
             page.Children.Add(cleanList);
             page.Children.Add(Heading("حذف من الجذور"));
@@ -84,6 +85,21 @@ namespace RestAura
                 junk = found;
                 ShowJunk();
                 Status(found.Count == 0 ? "جهازك نظيف" : "لقيت " + Util.Human(found.Sum(j => j.Size)));
+            });
+        }
+
+        void CleanMemory()
+        {
+            if (busy) return;
+            Util.Cancel = false;
+            SetBusy(true);
+            Find<ProgressBar>("Progress").IsIndeterminate = true;
+            Overlay("عم أنظّف الرام", "");
+            long freed = 0;
+            Background(() => freed = Memory.Clean(), () =>
+            {
+                Status("تحرّر " + Util.Human(freed) + " من الرام");
+                Say("✓ تحرّر " + Util.Human(freed) + " من الرام");
             });
         }
 

@@ -832,5 +832,10 @@
  "ما عاد في مجلد لأفتحه.": "There is no folder left to open.",
  "افتح السلة": "Open the bin",
  "ارجع للتنظيف": "Back to cleaning",
- "مجلد": "Folder"
+ "مجلد": "Folder",
+"تنظيف الرام": "RAM cleaning",
+"بيرجّع الذاكرة اللي البرامج حاجزتها، بدون ما يسكّر شي. المفعول مؤقت": "Takes back the memory programs are holding, without closing anything. The effect is temporary",
+"نظّف الرام": "Clean RAM",
+"عم أنظّف الرام": "Cleaning RAM",
+"تحرّر {0} من الرام": "Freed {0} of RAM"
 }

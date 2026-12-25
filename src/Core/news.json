@@ -1,4 +1,12 @@
 {
+ "1.1.5": {
+  "ar": [
+   ["restart", "تنظيف الذاكرة", "زر جديد في صفحة «تنظيف» يستعيد الذاكرة التي تحجزها البرامج دون إغلاق أي منها. المفعول مؤقت."]
+  ],
+  "en": [
+   ["restart", "RAM cleaning", "A new button on the Cleaning page takes back the memory programs are holding, without closing any. The effect is temporary."]
+  ]
+ },
  "1.1.4": {
   "ar": [
    ["restart", "لا شاشة فارغة بعد التصغير", "كانت النافذة بالعربية تظهر سوداء بعد إنزالها إلى شريط المهام وإعادتها. صارت ترجع كما كانت."]
