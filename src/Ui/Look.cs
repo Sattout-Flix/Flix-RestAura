@@ -501,8 +501,9 @@ namespace RestAura
                 {
                     // Neither of the two changes, so Windows goes on with the part of them that was seen before, and the rest
                     // stays black. Asked for their frames again, it looks at how much is seen now.
-                    SetWindowPos(middle, IntPtr.Zero, 0, 0, 0, 0, 0x37);
-                    SetWindowPos(Source.Handle, IntPtr.Zero, 0, 0, 0, 0, 0x37);
+                    // They are put back at the corner too: after a stay on the taskbar Windows has moved them far out of sight.
+                    SetWindowPos(middle, IntPtr.Zero, 0, 0, 0, 0, 0x35);
+                    SetWindowPos(Source.Handle, IntPtr.Zero, 0, 0, 0, 0, 0x35);
                     return;
                 }
                 size = now;

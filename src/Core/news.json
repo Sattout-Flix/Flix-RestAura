@@ -1,4 +1,12 @@
 {
+ "1.1.4": {
+  "ar": [
+   ["restart", "لا شاشة فارغة بعد التصغير", "كانت النافذة بالعربية تظهر سوداء بعد إنزالها إلى شريط المهام وإعادتها. صارت ترجع كما كانت."]
+  ],
+  "en": [
+   ["restart", "No blank window after minimizing", "In Arabic the window came back black from the taskbar. It now returns as it was."]
+  ]
+ },
  "1.1.3": {
   "ar": [
    ["restart", "تكبير ثابت بالعربية", "تبقى القائمة في مكانها وأنت تسحب النافذة من أي جهة، ولا يبقى جزء أسود بعدها."]
