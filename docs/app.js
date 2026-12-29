@@ -1,5 +1,6 @@
 // Everything about this app. For another app: copy index.html and page/, rewrite this file, and change the
-// title, description, link preview (og:, canonical, page/share.jpg) and GitHub link in index.html.
+// title, description, link preview (og:, canonical) and GitHub link in index.html and en/index.html, and take new preview
+// pictures with page/card.html (page/share-ar.jpg, page/share-en.jpg).
 // Every text is [Arabic, English]. {lang} in a picture path becomes ar or en.
 window.APP = {
   name: "RestAura",

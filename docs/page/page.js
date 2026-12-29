@@ -50,7 +50,7 @@
   }
 
   function send(b) {
-    var link = location.origin + location.pathname;
+    var link = new URL(lang === "ar" ? "./" : "en/", location.href).href.split(/[?#]/)[0];
     if (navigator.share) navigator.share({ title: A.name, url: link }).catch(function () { });
     else if (navigator.clipboard) navigator.clipboard.writeText(link).then(function () { b.textContent = lang === "ar" ? "انتسخ الرابط" : "Link copied"; });
     else prompt("", link);
