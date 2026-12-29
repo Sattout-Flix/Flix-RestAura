@@ -1,5 +1,5 @@
 // Everything about this app. For another app: copy index.html and page/, rewrite this file, and change the
-// title, description and GitHub link in index.html.
+// title, description, link preview (og:, canonical, page/share.jpg) and GitHub link in index.html.
 // Every text is [Arabic, English]. {lang} in a picture path becomes ar or en.
 window.APP = {
   name: "RestAura",
@@ -7,11 +7,16 @@ window.APP = {
   setup: "Flix-RestAura-Setup.exe",
   version: "1.1.8",                       // shown until GitHub answers with the newest one
   accent: "#FF7A00",
-  needs: ["ويندوز 10 و11 (64 بت) · حوالي 1 ميغابايت · مجاني", "Windows 10 and 11 (64-bit) · about 1 MB · free"],
+  headline: ["ستعمل فورمات؟ احفظ جهازك أولًا", "Formatting your PC? Save your setup first"],
+  early: ["مهم: شغّله قبل الفورمات", "Important: run it before you format"],
+  trust: ["مجاني ومفتوح المصدر · بلا حساب ولا إعلانات", "Free and open source · No account, no ads"],
+  warn: ["قد يظهر تحذير SmartScreen لأن الملف غير موقّع. اقرأ السبب", "SmartScreen may warn you because the setup is unsigned. See why"],
+  closing: ["قبل الفورمات القادم، جهّز نسختك", "Before your next format, make your backup"],
+  needs: ["ويندوز 10 و11 (64 بت) · حوالي 1 ميغابايت", "Windows 10 and 11 (64-bit) · about 1 MB"],
   tagline: ["جهازك كما كان بعد الفورمات", "Your computer as it was, after a format"],
   intro: [
-    "قبل الفورمات يجد ما على جهازك ويحفظ ما تختاره، وبعده يعيده إلى مكانه. وفي باقي الأيام يحذف البرامج من جذورها وينظّف الجهاز.",
-    "Before a format it finds what is on your computer and saves what you choose. Afterwards it puts it back. The rest of the time it removes programs completely and cleans up."
+    "يجد RestAura ما على جهازك ويحفظ ما تختاره على فلاشة أو قرص آخر، وبعد الفورمات يساعدك على إرجاعه.",
+    "RestAura finds what is on your computer and saves what you choose to a USB stick or another drive. After the format it helps you bring it back."
   ],
   shot: "readme/{lang}/programs.png",
   facts: [                                // [number, title, one line, chips: [[Arabic, English], color]]
@@ -19,7 +24,7 @@ window.APP = {
       [["البرامج", "Programs"], "#4DA3FF"], [["الألعاب", "Games"], "#B57BFF"], [["التعريفات", "Drivers"], "#3DDC84"],
       [["إعدادات ويندوز", "Windows settings"], "#38D5E8"], [["إعدادات البرامج", "Program settings"], "#FF9F45"], [["حفظ الألعاب", "Game saves"], "#FF5C8A"],
       [["ملفاتي", "My files"], "#FFC83D"], [["الواي فاي", "Wi-Fi"], "#5EE6C5"], [["المتصفح", "Browser"], "#7C9CFF"],
-      [["أشياء أخرى", "Other things"], "#C7CEDB"], [["حساباتك", "Your accounts"], "#FF8A73"]]],
+      [["أشياء أخرى", "Other things"], "#C7CEDB"], [["تذكير بحساباتك", "Account reminders"], "#FF8A73"]]],
     ["8", ["متصفحات", "browsers"], ["المفضلة والإعدادات والأذونات باختيارك.", "Bookmarks, settings and permissions, by choice."],
       ["Chrome", "Edge", "Brave", "Firefox", "Opera", "Opera GX", "Vivaldi", "Chromium"].map(function (n) { return [[n, n]]; })],
     ["ع En", ["بالعربية والإنجليزية", "Arabic and English"], ["بالغامق والفاتح.", "In dark and in light."], []],
@@ -31,7 +36,7 @@ window.APP = {
     steps: [
       [["قبل الفورمات", "Before the format"], ["حدد ما تريد واضغط «ابدأ النسخ». ينسخه إلى فلاشة أو قرص آخر ثم يفحص كل ملف.", "Tick what you want and press Make the backup. It copies to a USB stick or another drive, then checks every file."]],
       [["الفورمات", "The format"], ["ثبّت ويندوز كالعادة. نسختك تنتظر على القرص الآخر.", "Install Windows as usual. Your backup waits on the other drive."]],
-      [["بعد الفورمات", "After the format"], ["اضغط «بعد الفورمات» واختر النسخة. تُثبَّت البرامج من جديد وتعود ملفاتك وإعداداتك.", "Press After the format and choose the backup. Programs are installed again, files and settings come back."]]
+      [["بعد الفورمات", "After the format"], ["اضغط «بعد الفورمات» واختر النسخة. البرامج «التلقائية» تُثبَّت وحدها، واليدوية تجد لها زر بحث أو ملف التثبيت الذي حفظته.", "Press After the format and choose the backup. Automatic programs install by themselves; for manual ones you get a search button or the installer you saved."]]
     ]
   },
   tour: {
@@ -59,6 +64,7 @@ window.APP = {
     items: [
       ["لم تُجرَّب بعد دورة كاملة فيها فورمات حقيقي. احتفظ بنسخة ثانية مما لا تستطيع خسارته.", "A whole round with a real format in the middle has not been tried yet. Keep a second copy of what you can't lose."],
       ["كلمات سر المتصفح وتسجيلات الدخول لا تُحفظ. شغّل المزامنة في متصفحك.", "Browser passwords and sign-ins are not saved. Switch on your browser's sync."],
+      ["النسخة بدون كلمة سر تحفظ كلمات سر الواي فاي كنص مقروء. اقفلها أو احفظها في مكان آمن.", "A backup without a password holds your Wi-Fi passwords as plain text. Lock it, or keep it somewhere safe."],
       ["ملف التثبيت غير موقّع بشهادة مدفوعة. إذا ظهر SmartScreen اضغط More info ثم Run anyway.", "The setup is not signed with a paid certificate. If SmartScreen appears: More info, then Run anyway."]
     ]
   },

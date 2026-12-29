@@ -9,6 +9,10 @@
   var theme = stored("theme") || "dark";
   var accent = stored("accent-" + A.name) || A.accent;
   var version = A.version, picked = 0;
+  var phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  var names = [["برتقالي", "Orange"], ["أزرق", "Blue"], ["أصفر", "Yellow"], ["أخضر", "Green"], ["بنفسجي", "Purple"], ["أحمر", "Red"]];
+  var asked = /[?&]lang=(ar|en)\b/.exec(location.search);   // a shared link may choose the language
+  if (asked) lang = asked[1];
 
   function stored(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function keep(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
@@ -19,24 +23,44 @@
   function paint() {
     var n = parseInt(accent.slice(1), 16), r = n >> 16, g = n >> 8 & 255, b = n & 255;
     root.style.setProperty("--accent", accent);
-    root.style.setProperty("--on-accent", r * 0.299 + g * 0.587 + b * 0.114 > 165 ? "#201600" : "#fff");
+    var pale = r * 0.299 + g * 0.587 + b * 0.114 > 165;
+    root.style.setProperty("--on-accent", pale ? "#201600" : "#fff");
+    root.style.setProperty("--shade", pale ? "transparent" : "#0006");
   }
 
   function swatches() {
     var own = colors.indexOf(accent.toUpperCase()) < 0;
     return '<div class="swatches" role="group" aria-label="' + t(["لون الصفحة", "Page color"]) + '">' +
       colors.map(function (c, i) {
-        return '<button class="swatch" data-color="' + c + '" style="--c:' + c + '" aria-pressed="' + (c === accent.toUpperCase()) + '" aria-label="' + (i + 1) + '"></button>';
+        return '<button class="swatch" data-color="' + c + '" style="--c:' + c + '" aria-pressed="' + (c === accent.toUpperCase()) + '" aria-label="' + t(names[i]) + '"></button>';
       }).join("") +
-      '<label class="swatch any' + (own ? " on" : "") + '" title="' + t(["لون من اختيارك", "A color of your own"]) + '"><input type="color" id="own" value="' + accent + '"></label></div>';
+      '<label class="swatch any' + (own ? " on" : "") + '" title="' + t(["لون من اختيارك", "A color of your own"]) + '"><input type="color" id="own" aria-label="' + t(["لون من اختيارك", "A color of your own"]) + '" value="' + accent + '"></label></div>';
   }
 
   function section(id, title, body) { return '<section id="' + id + '"><h2>' + title + "</h2>" + body + "</section>"; }
 
+  // A phone can't run a Windows setup, so there the button hands the link on.
+  function getButton(label) {
+    return phone ? '<button class="btn main" data-send>' + t(["أرسل الرابط إلى الكمبيوتر", "Send the link to your computer"]) + "</button>"
+      : '<a class="btn main" href="' + download + '">' + label + "</a>";
+  }
+
+  function full(path, alt, extra) {
+    return '<a class="full"' + (extra || "") + ' href="' + pic(path) + '" aria-label="' + t(["افتح الصورة كاملة", "Open the full picture"]) + '">';
+  }
+
+  function send(b) {
+    var link = location.origin + location.pathname;
+    if (navigator.share) navigator.share({ title: A.name, url: link }).catch(function () { });
+    else if (navigator.clipboard) navigator.clipboard.writeText(link).then(function () { b.textContent = lang === "ar" ? "انتسخ الرابط" : "Link copied"; });
+    else prompt("", link);
+  }
+
   function draw() {
+    var had = document.activeElement && document.activeElement.id;
     var ar = lang === "ar";
     root.lang = lang; root.dir = ar ? "rtl" : "ltr"; root.dataset.theme = theme;
-    document.title = A.name + " · " + A.tagline[ar ? 0 : 1];
+    document.title = A.name + " · " + A.headline[ar ? 0 : 1];
     paint();
     var stars = "";
     for (var i = 0; i < 60; i++) stars += '<i style="left:' + (i * 61.8 % 100).toFixed(1) + "%;top:" + (i * 37.3 % 70).toFixed(1) + "%;opacity:" + (0.25 + (i % 5) / 10) + '"></i>';
@@ -49,39 +73,41 @@
         '<button class="small" id="theme" aria-label="' + t(["غامق أو فاتح", "Dark or light"]) + '">' + (theme === "dark" ? "☀" : "☾") + "</button>" +
         '<button class="small" id="lang">' + (ar ? "English" : "العربية") + "</button></header>" +
       '<main id="top">' +
-        '<div class="hero"><p class="eyebrow">' + t(A.tagline) + "</p>" +
-          '<h1><img src="page/icon.png" alt=""><span>' + esc(A.name) + "</span></h1>" +
+        '<div class="hero"><p class="name"><img src="page/icon.png" alt=""><span>' + esc(A.name) + "</span></p>" +
+          "<h1>" + t(A.headline) + "</h1>" +
           '<p class="intro">' + t(A.intro) + "</p>" +
-          '<p class="actions"><a class="btn main" href="' + download + '">' + t(["نزّل لويندوز", "Download for Windows"]) + '</a><a class="btn" href="' + repo + '">' + t(["الكود على GitHub", "Source on GitHub"]) + "</a></p>" +
+          '<p class="actions">' + getButton(t(["نزّل لويندوز", "Download for Windows"])) + '<a class="btn" href="' + repo + '">' + t(["الكود على GitHub", "Source on GitHub"]) + "</a></p>" +
+          '<p class="early">' + t(A.early) + '</p><p class="trust">' + t(A.trust) + '<br><a href="#honest">' + t(A.warn) + "</a></p>" +
           '<p class="meta">' + t(["النسخة", "Version"]) + ' <b id="version">' + esc(version) + "</b><br>" + t(A.needs) + "</p>" +
-          swatches() +
-          '<a class="full" href="' + pic(A.shot) + '"><img class="window" src="' + pic(A.shot) + '" alt="' + esc(A.name) + '" width="1530" height="1050"></a></div>' +
+          full(A.shot) + '<img class="window" src="' + pic(A.shot) + '" alt="' + esc(A.name) + '" width="1530" height="1050"></a></div>' +
+        section("flow", t(A.flow.title), '<ol class="flow">' + A.flow.steps.map(function (s) { return "<li><h3>" + t(s[0]) + "</h3><p>" + t(s[1]) + "</p></li>"; }).join("") + "</ol>") +
+        section("tour", t(A.tour.title), '<div class="tour"><div class="tabs" role="group">' +
+          A.tour.items.map(function (it, i) { return '<button data-tab="' + i + '" aria-pressed="' + (i === picked) + '">' + t(it[0]) + "</button>"; }).join("") +
+          '</div><figure><figcaption id="said">' + t(A.tour.items[picked][1]) + '</figcaption>' + full(A.tour.items[picked][2], "", ' id="whole"') + '<img id="shown" loading="lazy" src="' + pic(A.tour.items[picked][2]) + '" alt="' + t(A.tour.items[picked][0]) + '" width="1530" height="1050"></a></figure></div>') +
+        section("honest", t(A.honest.title), '<ul class="honest">' + A.honest.items.map(function (h) { return "<li>" + t(h) + "</li>"; }).join("") + "</ul>") +
+        section("faq", t(A.faq.title), A.faq.items.map(function (q) { return "<details><summary>" + t(q[0]) + "</summary><p>" + t(q[1]) + "</p></details>"; }).join("")) +
         '<section id="facts"><h2>' + t(A.factsTitle) + '</h2><ul class="facts">' + A.facts.map(function (f) {
           return '<li><p class="count"><b>' + esc(f[0]) + "</b> <span>" + t(f[1]) + "</span></p><p>" + t(f[2]) + "</p>" +
             (f[3].length ? '<ul class="chips">' + f[3].map(function (c) { return "<li" + (c[1] ? ' style="--c:' + c[1] + '"' : "") + ' dir="auto">' + t(c[0]) + "</li>"; }).join("") + "</ul>" : "") + "</li>";
         }).join("") + "</ul></section>" +
-        section("flow", t(A.flow.title), '<ol class="flow">' + A.flow.steps.map(function (s) { return "<li><h3>" + t(s[0]) + "</h3><p>" + t(s[1]) + "</p></li>"; }).join("") + "</ol>") +
-        section("tour", t(A.tour.title), '<div class="tour"><div class="tabs" role="tablist">' +
-          A.tour.items.map(function (it, i) { return '<button role="tab" data-tab="' + i + '" aria-selected="' + (i === picked) + '">' + t(it[0]) + "</button>"; }).join("") +
-          '</div><figure><figcaption id="said">' + t(A.tour.items[picked][1]) + '</figcaption><a class="full" id="whole" href="' + pic(A.tour.items[picked][2]) + '"><img id="shown" loading="lazy" src="' + pic(A.tour.items[picked][2]) + '" alt="' + t(A.tour.items[picked][0]) + '" width="1530" height="1050"></a></figure></div>') +
         section("also", t(A.cards.title), '<ul class="cards">' + A.cards.items.map(function (c) { return "<li><h3>" + t(c[0]) + "</h3><p>" + t(c[1]) + "</p></li>"; }).join("") + "</ul>") +
-        section("honest", t(A.honest.title), '<ul class="honest">' + A.honest.items.map(function (h) { return "<li>" + t(h) + "</li>"; }).join("") + "</ul>") +
-        section("faq", t(A.faq.title), A.faq.items.map(function (q) { return "<details><summary>" + t(q[0]) + "</summary><p>" + t(q[1]) + "</p></details>"; }).join("")) +
-        '<div class="last"><a class="btn main" href="' + download + '">' + t(["نزّل", "Download"]) + " " + esc(A.name) + "</a></div>" +
+        '<div class="last"><h2>' + t(A.closing) + "</h2>" + getButton(t(["نزّل", "Download"]) + " " + esc(A.name)) + "</div>" +
       "</main>" +
-      '<footer><span class="flix"><img src="page/flix.png" alt=""> FLIX</span><a href="' + repo + '/issues">' + t(["مشكلة أو فكرة؟", "A problem or an idea?"]) + '</a><a href="' + repo + '/blob/main/LICENSE">GPL-3.0</a></footer>';
+      "<footer>" + swatches() + '<span class="flix"><img src="page/flix.png" alt=""> FLIX</span><a href="' + repo + '/issues">' + t(["مشكلة أو فكرة؟", "A problem or an idea?"]) + '</a><a href="' + repo + '/blob/main/LICENSE">GPL-3.0</a></footer>';
+    if (had) { var el = document.getElementById(had); if (el) el.focus({ preventScroll: true }); }
   }
 
   app.addEventListener("click", function (e) {
     var b = e.target.closest("button");
     if (!b) return;
-    if (b.id === "lang") { lang = lang === "ar" ? "en" : "ar"; keep("lang", lang); draw(); }
+    if (b.hasAttribute("data-send")) return send(b);
+    if (b.id === "lang") { lang = lang === "ar" ? "en" : "ar"; keep("lang", lang); if (asked) history.replaceState(null, "", location.pathname + location.hash); draw(); }
     else if (b.id === "theme") { theme = theme === "dark" ? "light" : "dark"; keep("theme", theme); draw(); }
     else if (b.dataset.color) { choose(b.dataset.color); }
     else if (b.dataset.tab) {
       picked = +b.dataset.tab;
       var it = A.tour.items[picked], img = document.getElementById("shown");
-      app.querySelectorAll("[data-tab]").forEach(function (x) { x.setAttribute("aria-selected", x === b); });
+      app.querySelectorAll("[data-tab]").forEach(function (x) { x.setAttribute("aria-pressed", x === b); });
       document.getElementById("said").textContent = it[1][lang === "ar" ? 0 : 1];
       img.src = pic(it[2]); document.getElementById("whole").href = img.src; img.alt = it[0][lang === "ar" ? 0 : 1];
     }
@@ -92,7 +118,9 @@
   // Recolors in place, so the page keeps its spot.
   function choose(c) {
     accent = c; keep("accent-" + A.name, c); paint();
+    var inside = app.querySelector(".swatches").contains(document.activeElement);
     app.querySelector(".swatches").outerHTML = swatches();
+    if (inside) (app.querySelector('.swatch[data-color="' + c + '"]') || document.getElementById("own")).focus({ preventScroll: true });
   }
 
   draw();
