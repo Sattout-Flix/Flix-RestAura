@@ -5,7 +5,7 @@ window.APP = {
   name: "RestAura",
   repo: "Sattout-Flix/Flix-RestAura",
   setup: "Flix-RestAura-Setup.exe",
-  version: "1.1.7",                       // shown until GitHub answers with the newest one
+  version: "1.1.8",                       // shown until GitHub answers with the newest one
   accent: "#FF7A00",
   needs: ["ويندوز 10 و11 (64 بت) · حوالي 1 ميغابايت · مجاني", "Windows 10 and 11 (64-bit) · about 1 MB · free"],
   tagline: ["جهازك كما كان بعد الفورمات", "Your computer as it was, after a format"],

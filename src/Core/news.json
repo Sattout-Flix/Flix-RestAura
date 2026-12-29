@@ -1,4 +1,12 @@
 {
+ "1.1.8": {
+  "ar": [
+   ["restart", "موقع للبرنامج", "صار لـ RestAura صفحة على الإنترنت، وبتفتحها من صفحة «حول»."]
+  ],
+  "en": [
+   ["restart", "A website", "RestAura now has a page on the web; open it from the About page."]
+  ]
+ },
  "1.1.7": {
   "ar": [
    ["restart", "صفحة فحص الحماية", "فحص سريع وكامل ولمجلد عبر Microsoft Defender، وتحديث التعريفات، وعرض التهديدات، وإيقاف الحماية الفورية وتشغيلها."],

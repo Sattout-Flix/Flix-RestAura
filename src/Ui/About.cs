@@ -42,6 +42,7 @@ namespace RestAura
                 Background = new LinearGradientBrush(Hex(Options.Light ? "#30FF7A00" : "#38FF7A00"), Hex("#06FF7A00"), 20), Margin = new Thickness(0, 0, 0, 12) });
 
             UpdateRow(page);
+            Row(page, "browser", "موقع البرنامج", "صفحته على الإنترنت: جولة فيه ورابط التنزيل", Ghost("افتح", () => Util.Open(Updates.Website)));
             Row(page, "code", "المشروع على GitHub", "الكود مفتوح للكل، ومعه الشرح", Ghost("افتح", () => Util.Open(Project)));
             Row(page, "paper", "كل الإصدارات", "كل نسخة وشو تغيّر فيها", Ghost("افتح", () => Util.Open(Project + "/releases")));
             Row(page, "talk", "في مشكلة أو فكرة؟", "اكتبها على صفحة المشروع", Ghost("اكتبها", () => Util.Open(Project + "/issues")));

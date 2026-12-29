@@ -25,6 +25,7 @@ namespace RestAura
     public static class Updates
     {
         public const string Project = "https://github.com/Sattout-Flix/Flix-RestAura";
+        public const string Website = "https://sattout-flix.github.io/Flix-RestAura/";
         public const string SetupName = "Flix-RestAura-Setup.exe";
         public static string From = Project + "/releases";     // another place in the sandbox, to try updates out
         const long Most = 100 << 20;    // no version of it is as large as this
