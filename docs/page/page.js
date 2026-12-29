@@ -52,7 +52,7 @@
   function send(b) {
     var link = new URL(lang === "ar" ? "./" : "en/", location.href).href.split(/[?#]/)[0];
     if (navigator.share) navigator.share({ title: A.name, url: link }).catch(function () { });
-    else if (navigator.clipboard) navigator.clipboard.writeText(link).then(function () { b.textContent = lang === "ar" ? "انتسخ الرابط" : "Link copied"; });
+    else if (navigator.clipboard) navigator.clipboard.writeText(link).then(function () { b.textContent = lang === "ar" ? "تم نسخ الرابط" : "Link copied"; });
     else prompt("", link);
   }
 
