@@ -18,6 +18,7 @@ h2, .eyebrow { font-family: Archivo, Alexandria, "Segoe UI", sans-serif; }
 img { max-width: 100%; height: auto; }
 a { color: inherit; }
 h1, h2, h3, p { margin: 0; }
+.eyebrow, .intro, h2 { text-wrap: balance; }
 button { font: inherit; color: inherit; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
@@ -43,7 +44,7 @@ nav a:hover { color: var(--ink); }
 
 .hero { text-align: center; padding-top: 48px; }
 .eyebrow { color: color-mix(in srgb, var(--accent) 75%, var(--ink)); font-weight: 700; font-size: 1.15rem; }
-h1 { display: flex; direction: ltr; justify-content: center; align-items: center; gap: .28em; font-size: clamp(2.4rem, 9vw, 5.4rem); line-height: 1.25; }
+h1 { display: flex; direction: ltr; justify-content: center; align-items: center; gap: .28em; font-size: clamp(1.8rem, 10vw, 5.4rem); line-height: 1.25; }
 h1 img { width: 1em; }
 .intro { max-width: 620px; margin: 8px auto 0; font-size: 1.1rem; }
 .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 26px; }
@@ -55,7 +56,7 @@ h1 img { width: 1em; }
 .btn.main { border-color: transparent; color: var(--on-accent);
   background: linear-gradient(color-mix(in srgb, var(--accent) 75%, #fff), var(--accent));
   box-shadow: 0 8px 28px color-mix(in srgb, var(--accent) 40%, transparent); }
-.meta { margin-top: 14px; color: color-mix(in srgb, var(--ink) 75%, transparent); font-size: .9rem; }
+.meta { text-wrap: balance; margin-top: 14px; color: color-mix(in srgb, var(--ink) 75%, transparent); font-size: .9rem; }
 
 /* the color squares of the app, with its taskbar line under the chosen one */
 .swatches { display: flex; justify-content: center; gap: 14px; margin-top: 26px; }
@@ -82,7 +83,7 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .chips li { --c: var(--accent); display: flex; align-items: center; gap: 8px; padding: 3px 12px; border-radius: 9px; font-size: .88rem;
   background: color-mix(in srgb, var(--c) 13%, transparent); border: 1px solid color-mix(in srgb, var(--c) 34%, transparent); }
 .chips li:not([style]) { background: none; border-color: var(--edge); }
-.facts > li:first-child .chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.facts > li:first-child .chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
 .chips li[style]::before { content: ""; width: 8px; height: 8px; border-radius: 3px; background: var(--c); }
 
 section { margin-top: 96px; scroll-margin-top: 20px; }
@@ -126,12 +127,16 @@ footer { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; padding
   .brand { margin-inline-end: auto; }
   .facts { grid-template-columns: minmax(0, 1fr); }
   .actions { flex-direction: column; }
-  .full .window, .full #shown { height: 260px; object-fit: cover; object-position: left top; }
-  [dir="rtl"] .full .window, [dir="rtl"] .full #shown { object-position: right top; }
+  /* a phone sees the pictures twice as large, past their sidebar; a press opens the whole one */
+  .full { overflow: hidden; height: 300px; border-radius: 12px; border: 1px solid var(--edge); }
+  .hero .full { margin-top: 32px; }
+  .full .window, .full #shown { width: 200%; max-width: none; margin: 0; margin-inline-start: -37.6%; border: 0; border-radius: 0; box-shadow: none; }
+  .facts > li, .cards li { padding: 18px; }
   .flow, .cards, .tour { grid-template-columns: minmax(0, 1fr); }
   .flow li { padding: 0; padding-inline-start: 48px; margin-bottom: 26px; }
   .flow li::after { display: none; }
   .tabs { flex-direction: row; flex-wrap: wrap; }
   .tabs button { padding: 8px 12px; }
 }
+@media (max-width: 380px) { .brand span { display: none; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .tabs button { transition: none; } }
