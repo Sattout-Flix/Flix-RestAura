@@ -18,7 +18,7 @@ using WinForms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("RestAura")]
 [assembly: AssemblyProduct("RestAura")]
-[assembly: AssemblyVersion("1.1.8.0")]
+[assembly: AssemblyVersion("1.1.9.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace RestAura

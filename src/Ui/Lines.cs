@@ -10,7 +10,10 @@ namespace RestAura
     {
         static string O(string x, string y, string r)
         {
-            return " M" + x + "," + y + " m-" + r + ",0 a" + r + "," + r + " 0 1 0 " + 2 * double.Parse(r, System.Globalization.CultureInfo.InvariantCulture) + ",0 a" + r + "," + r + " 0 1 0 -" + 2 * double.Parse(r, System.Globalization.CultureInfo.InvariantCulture) + ",0 ";
+            var round = double.Parse(r, System.Globalization.CultureInfo.InvariantCulture) * 2;
+            // Always with a point: a computer that writes 6,4 would otherwise break the drawing.
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                " M{0},{1} m-{2},0 a{2},{2} 0 1 0 {3},0 a{2},{2} 0 1 0 -{3},0 ", x, y, r, round);
         }
 
         static string Box(double x, double y, double w, double h, double r)

@@ -1,4 +1,12 @@
 {
+ "1.1.9": {
+  "ar": [
+   ["restart", "إصلاح التشغيل", "كان البرنامج لا يفتح على ويندوز الذي يكتب الكسور بفاصلة، مثل الألماني والفرنسي، وصار يفتح."]
+  ],
+  "en": [
+   ["restart", "It opens again", "The app did not start on Windows that writes decimals with a comma, such as German or French. It does now."]
+  ]
+ },
  "1.1.8": {
   "ar": [
    ["restart", "موقع للبرنامج", "صار لـ RestAura صفحة على الإنترنت، وبتفتحها من صفحة «حول»."]
